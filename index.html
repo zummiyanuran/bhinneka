@@ -2313,8 +2313,8 @@
       };
 
       const rows = [
-        ['', '', '', '', '', '', 'Waktu Lembur', '', '', '', 'Waktu Kerja', ''],
-        ['No', 'Nama', 'Unit Kerja', 'Tanggal Lembur', 'Tujuan Lembur', 'Jam lembur yang diajukan', 'Mulai', 'Selesai', 'Jumlah jam Lembur', 'Jumlah Jam Lembur yang Dapat Diklaim', 'Mulai', 'Selesai']
+        ['', '', '', '', '', '', '', 'Waktu Lembur', '', '', '', 'Waktu Kerja', ''],
+        ['No', 'Nama', 'Jabatan', 'Unit Kerja', 'Tanggal Lembur', 'Tujuan Lembur', 'Jam lembur yang diajukan', 'Mulai', 'Selesai', 'Jumlah jam Lembur', 'Jumlah Jam Lembur yang Dapat Diklaim', 'Mulai', 'Selesai']
       ];
 
       let no = 1;
@@ -2331,6 +2331,7 @@
 
         const mUser = usersMap[uId];
         const nama = mUser?.nama_lengkap || mUser?.full_name || 'Pegawai';
+        const jabatan = formatRoleLabel(mUser?.role);
         const unit = mUser?.unit_kerja || 'Umum';
 
         const dayOfWeek = d.getDay();
@@ -2381,6 +2382,7 @@
         rows.push([
           no++,
           nama,
+          jabatan,
           unit,
           tglDisplay,
           tujuanLembur,
@@ -2401,8 +2403,8 @@
       const ws = XLSX.utils.aoa_to_sheet(rows);
 
       ws['!merges'] = [
-        { s: { r: 0, c: 6 }, e: { r: 0, c: 8 } },
-        { s: { r: 0, c: 10 }, e: { r: 0, c: 11 } }
+        { s: { r: 0, c: 7 }, e: { r: 0, c: 9 } },
+        { s: { r: 0, c: 11 }, e: { r: 0, c: 12 } }
       ];
 
       const wb = XLSX.utils.book_new();
