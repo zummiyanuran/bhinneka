@@ -268,7 +268,7 @@
             <div class="time-container">
               <div>
                 <label style="font-size:10px; display:block;">Mulai:</label>
-                <input type="time" id="lemburPreStart" value="07:00">
+                <input type="time" id="lemburPreStart" value="09:00">
               </div>
               <div>
                 <label style="font-size:10px; display:block;">Selesai:</label>
@@ -286,7 +286,7 @@
               </div>
               <div>
                 <label style="font-size:10px; display:block;">Selesai:</label>
-                <input type="time" id="lemburPostEnd" value="19:00">
+                <input type="time" id="lemburPostEnd" value="17:00">
               </div>
             </div>
           </div>
@@ -1434,12 +1434,19 @@
           const postStart = document.getElementById('lemburPostStart').value;
           const postEnd = document.getElementById('lemburPostEnd').value;
 
+          if (!!preStart !== !!preEnd || !!postStart !== !!postEnd) {
+            return status.innerHTML = "<span style='color:red'>Lengkapi jam mulai dan selesai pada bagian lembur yang diisi.</span>";
+          }
+          if ((preStart && preEnd && preEnd < preStart) || (postStart && postEnd && postEnd < postStart)) {
+            return status.innerHTML = "<span style='color:red'>Jam selesai lembur tidak boleh lebih awal dari jam mulai.</span>";
+          }
+
           let detailWaktuArr = [];
-          if (preStart && preEnd) detailWaktuArr.push(`Sebelum Shift (${preStart} - ${preEnd})`);
-          if (postStart && postEnd) detailWaktuArr.push(`Setelah Shift (${postStart} - ${postEnd})`);
+          if (preStart && preEnd && preStart !== preEnd) detailWaktuArr.push(`Sebelum Shift (${preStart} - ${preEnd})`);
+          if (postStart && postEnd && postStart !== postEnd) detailWaktuArr.push(`Setelah Shift (${postStart} - ${postEnd})`);
 
           if (detailWaktuArr.length === 0) {
-            return status.innerHTML = "<span style='color:red'>Isi setidaknya salah satu jam lembur (sebelum/setelah shift)!</span>";
+            return status.innerHTML = "<span style='color:red'>Isi setidaknya satu periode lembur dengan durasi lebih dari 0 menit (sebelum/setelah shift)!</span>";
           }
 
           shiftChoice = `Hari Kerja: ${detailWaktuArr.join(' & ')} | Kompensasi: Upah Lembur`;
