@@ -1452,6 +1452,10 @@
         selectedDate = document.getElementById('claimReqDate').value;
         desc = document.getElementById('claimReqDesc').value.trim();
         const cType = document.getElementById('claimType').value;
+        if ((cType === 'Masuk' || cType === 'MasukDanPulang') && !document.getElementById('claimTimeMasuk').value ||
+            (cType === 'Pulang' || cType === 'MasukDanPulang') && !document.getElementById('claimTimePulang').value) {
+          return status.textContent = 'Isi jam presensi aktual terlebih dahulu.';
+        }
 
         if (cType === 'MasukDanPulang') {
           const timeMasuk = document.getElementById('claimTimeMasuk').value || '09:00';
@@ -2102,7 +2106,7 @@
       });
       if (!records.length) approved.forEach(c => records.push({jam:claimTime(c),method:'Klaim disetujui (belum tercatat di presensi)'}));
       const valid = records.filter(a => a.jam);
-      return {jam: valid.length === 1 ? valid[0].jam : '', records,
+      return {jam: valid.length === 1 ? valid[0].jam : '', records, blocked: claims.some(a => ['Pending','Disetujui'].includes(a.status)),
         notes: claims.filter(a => a.status !== 'Disetujui').map(a => 'Klaim '+(claimTime(a)||'')+' — '+(a.status||'Status tidak diketahui')),
         ambiguous: records.length > 1 || approved.length > 1 || records.some(a=>!a.jam)};
     }
@@ -2160,12 +2164,39 @@
         if(generation===rekapSayaGeneration) list.textContent='Gagal memuat rekap. Silakan segarkan data.';
       }
     }
+    function opsiKlaimRekap(r) {
+      if (r.future || r.leave && !r.warning || r.complete && !r.warning || !r.partial && !r.warning && [0,6].includes(new Date(r.date+'T12:00:00+07:00').getUTCDay())) return [];
+      const issues = r.overtime.flatMap(a => a.issues);
+      const needIn = !r.masuk.jam || issues.some(a => a.startsWith('Clockin '));
+      const needOut = !r.pulang.jam || issues.some(a => a.startsWith('Clockout '));
+      const options = [];
+      if (needIn && !r.masuk.blocked && !r.masuk.ambiguous) options.push('Masuk');
+      if (needOut && !r.pulang.blocked && !r.pulang.ambiguous && !r.today) options.push('Pulang');
+      return options;
+    }
+    function bukaKlaimDariRekap(date) {
+      const r = rekapSayaRows.find(a => a.date === date);
+      if (!r || !currentUser) return;
+      const options = opsiKlaimRekap(r);
+      if (!options.length) return;
+      const desc = document.getElementById('claimReqDesc');
+      if (desc.value.trim() && !confirm('Ganti isian klaim yang belum dikirim dengan tanggal pilihan?')) return;
+      switchTab('ajukanPresensi');
+      document.getElementById('tabAjukanAbsenBtn').classList.add('active');
+      document.getElementById('claimReqDate').value = date;
+      document.getElementById('claimType').value = options.length === 2 ? 'MasukDanPulang' : options[0];
+      document.getElementById('claimTimeMasuk').value = '';
+      document.getElementById('claimTimePulang').value = '';
+      desc.value = '';
+      toggleTimeInputs();
+      document.getElementById('claimReqDate').focus();
+    }
     function renderRekapSaya() {
       const list=document.getElementById('rekapSayaList'), summary=document.getElementById('rekapSayaRingkasan');
       if(!rekapSayaRows.length)return;
       const mode=document.getElementById('rekapSayaFilter').value;
       const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-      const problem=r=>!r.future&&(r.warning||(!r.complete&&r.partial&&!r.leave));
+      const problem=r=>!r.future&&(r.warning||(!r.complete&&r.partial&&!r.leave)||(!r.complete&&!r.today&&!r.leave&&new Date(r.date+'T12:00:00+07:00').getUTCDay()%6!==0));
       const side=a=>a.records.length?a.records.map(v=>'<b>'+esc(v.jam||'—')+'</b> · '+esc(v.method)).join('<br>'):'—';
       const notes=a=>a.notes.map(esc).join('<br>');
       const rows=rekapSayaRows;
@@ -2174,8 +2205,11 @@
         const label=r.warning?'⚠ Lembur perlu diperiksa':r.complete?'Presensi lengkap':r.future?'Belum berlangsung':r.leave?'Cuti/izin disetujui':r.today?'Hari berjalan':r.partial?'Presensi belum lengkap':'Tidak ada data presensi';
         const color=r.warning?'#b91c1c':r.complete?'#15803d':'#64748b';
         const overtime=r.overtime.length?r.overtime.map(a=>'<div style="margin-top:5px">'+esc(a.req.shift_choice||'Jam belum tersedia')+' · '+esc(a.req.status||'Status tidak diketahui')+(a.issues.length?'<div style="color:#b91c1c">⚠ '+a.issues.map(esc).join('<br>⚠ ')+'</div>':a.req.status==='Ditolak'?'':r.future?' · Belum dapat diverifikasi':' · Waktu sesuai presensi')+'</div>').join(''):'Tidak ada pengajuan lembur';
-        return '<div class="list-item" style="border-left:3px solid '+color+';padding:10px;overflow-wrap:anywhere"><b>'+esc(new Date(r.date+'T12:00:00+07:00').toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'short',year:'numeric'}))+'</b><div style="color:'+color+';font-weight:bold">'+label+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0"><div>Clockin<br>'+side(r.masuk)+'<br><small>'+notes(r.masuk)+'</small></div><div>Clockout<br>'+side(r.pulang)+'<br><small>'+notes(r.pulang)+'</small></div></div><div><b>Lembur:</b> '+overtime+'</div></div>';
+        const options = opsiKlaimRekap(r);
+        const action = options.length ? '<button type="button" class="btn-secondary" style="margin-top:8px" data-claim-date="'+esc(r.date)+'">Ajukan Klaim Presensi — '+(options.length===2?'Clockin &amp; Clockout':options[0]==='Masuk'?'Clockin':'Clockout')+'</button>' : (r.warning||!r.complete&&r.partial) && !r.future ? '<small>Jika klaim sudah diajukan atau data perlu verifikasi manual, hubungi SDM untuk koreksi.</small>' : '';
+        return '<div class="list-item" style="border-left:3px solid '+color+';padding:10px;overflow-wrap:anywhere"><b>'+esc(new Date(r.date+'T12:00:00+07:00').toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'short',year:'numeric'}))+'</b><div style="color:'+color+';font-weight:bold">'+label+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0"><div>Clockin<br>'+side(r.masuk)+'<br><small>'+notes(r.masuk)+'</small></div><div>Clockout<br>'+side(r.pulang)+'<br><small>'+notes(r.pulang)+'</small></div></div><div><b>Lembur:</b> '+overtime+'</div>'+action+'</div>';
       }).join('')||'Tidak ada tanggal sesuai filter.';
+      list.querySelectorAll('[data-claim-date]').forEach(btn=>btn.addEventListener('click',()=>bukaKlaimDariRekap(btn.dataset.claimDate)));
     }
 
     function tanggalWIB(value) {
