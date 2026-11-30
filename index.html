@@ -389,6 +389,20 @@
             <option value="ALL">-- Semua Pegawai --</option>
           </select>
 
+          <label for="adminFilterRole" style="font-size:11px; font-weight:bold; margin-top:6px; display:block;">Filter Level Jabatan:</label>
+          <select id="adminFilterRole" onchange="muatRekapPresensiSuperAdmin()">
+            <option value="ALL">Semua Level Jabatan</option>
+            <option value="koordinator">Koordinator</option>
+            <option value="asisten_koordinator">Asisten Koordinator</option>
+            <option value="staf_divisi">Staf Divisi/Bidang</option>
+            <option value="analis">Tenaga Pendukung Analis (Setara Koordinator)</option>
+            <option value="teknis">Tenaga Pendukung Teknis (Setara Asisten Koordinator)</option>
+            <option value="administrasi">Tenaga Pendukung Administrasi (Setara Staf Divisi/Bidang)</option>
+            <option value="magang">Pemagang</option>
+            <option value="supervisor">Supervisor</option>
+            <option value="superadmin">Super Admin</option>
+          </select>
+
           <label style="font-size:11px; font-weight:bold; margin-top:6px; display:block;">Filter Bulan & Tahun:</label>
           <input type="month" id="adminFilterBulan" onchange="muatRekapPresensiSuperAdmin()">
 
@@ -2255,6 +2269,7 @@
       container.innerHTML = "<small>Memuat rekap presensi...</small>";
 
       const filterUser = document.getElementById('adminFilterMagang').value;
+      const filterRole = document.getElementById('adminFilterRole').value;
       const filterBulanVal = document.getElementById('adminFilterBulan').value; 
 
       let tahun, bulan;
@@ -2296,6 +2311,10 @@
       let listUserIds = Object.keys(usersMap);
       if (filterUser !== 'ALL') {
         listUserIds = listUserIds.filter(id => id === filterUser);
+      }
+
+      if (filterRole !== 'ALL') {
+        listUserIds = listUserIds.filter(id => usersMap[id]?.role === filterRole);
       }
 
       const jumlahHari = new Date(tahun, bulan + 1, 0).getDate();
@@ -2451,6 +2470,7 @@
 
     async function exportLemburToExcel() {
       const filterUser = document.getElementById('adminFilterMagang').value;
+      const filterRole = document.getElementById('adminFilterRole').value;
       const filterBulanVal = document.getElementById('adminFilterBulan').value;
 
       let tahun, bulan;
@@ -2502,6 +2522,7 @@
       latestLembur.forEach(req => {
         const uId = req.user_id;
         if (filterUser !== 'ALL' && uId !== filterUser) return;
+        if (filterRole !== 'ALL' && usersMap[uId]?.role !== filterRole) return;
 
         const tglReq = bersihkanTanggal(req.date);
         if (!tglReq) return;
