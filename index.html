@@ -877,7 +877,7 @@
       keys.forEach(k => klaimDalamProses.add(k));
       try {
         for (const p of payload) {
-          const {data,error} = await supabaseClient.from('requests').select('shift_choice').eq('user_id',p.user_id).eq('date',p.date).eq('type','claim_absen').in('status',['Pending','Disetujui']);
+          const {data,error} = await supabaseClient.from('requests').select('shift_choice').eq('user_id',p.user_id).eq('date',p.date).eq('type','claim_absen').eq('status','Pending');
           if (error) return {error};
           if ((data || []).some(r => jenis(r.shift_choice) === jenis(p.shift_choice))) return duplicate;
         }
@@ -2101,7 +2101,7 @@
     function rekapSisi(att, req, kind) {
       const entries = att.filter(a => a.tipe === kind);
       const claims = req.filter(a => a.type === 'claim_absen' && String(a.shift_choice || '').split(/\s+/)[0].toLowerCase() === kind.toLowerCase());
-      const approved = claims.filter(a => a.status === 'Disetujui');
+      const approved = claims.filter(a => a.status === 'Disetujui').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||String(b.id).localeCompare(String(a.id))).slice(0,1);
       const claimTime = a => rekapJam((String(a.shift_choice || '').match(/\((\d{2}:\d{2})\)/) || [])[1]);
       const records = entries.map(a => {
         const jam = rekapJam(a.jam_masuk), alamat = String(a.alamat || '');
@@ -2113,7 +2113,7 @@
       });
       if (!records.length) approved.forEach(c => records.push({jam:claimTime(c),method:'Klaim disetujui (belum tercatat di presensi)'}));
       const valid = records.filter(a => a.jam);
-      return {jam: valid.length === 1 ? valid[0].jam : '', records, blocked: claims.some(a => ['Pending','Disetujui'].includes(a.status)),
+      return {jam: valid.length === 1 ? valid[0].jam : '', records, blocked: claims.some(a => a.status === 'Pending'),
         notes: claims.filter(a => a.status !== 'Disetujui').map(a => 'Klaim '+(claimTime(a)||'')+' — '+(a.status||'Status tidak diketahui')),
         ambiguous: records.length > 1 || approved.length > 1 || records.some(a=>!a.jam)};
     }
@@ -2161,7 +2161,8 @@
           const masuk=rekapSisi(aa,rr,'Masuk'), pulang=rekapSisi(aa,rr,'Pulang');
           const complete=!!(masuk.jam && pulang.jam && !masuk.ambiguous && !pulang.ambiguous);
           const leave=rr.some(a=>['cuti','izin'].includes(a.type)&&a.status==='Disetujui');
-          const overtime=rr.filter(a=>a.type==='lembur').map(a=>({req:a,issues:date>today?[]:rekapCekLembur(a,masuk,pulang)}));
+          const lemburRows=rr.filter(a=>a.type==='lembur');
+          const overtime=[...lemburRows.filter(a=>a.status!=='Disetujui'),...lemburRows.filter(a=>a.status==='Disetujui').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||String(b.id).localeCompare(String(a.id))).slice(0,1)].map(a=>({req:a,issues:date>today?[]:rekapCekLembur(a,masuk,pulang)}));
           const warning=overtime.some(a=>a.issues.length);
           const partial=!!(masuk.records.length || pulang.records.length || masuk.notes.length || pulang.notes.length);
           return {date,masuk,pulang,complete,leave,overtime,warning,partial,future:date>today,today:date===today};
@@ -2172,10 +2173,10 @@
       }
     }
     function opsiKlaimRekap(r) {
-      if (r.future || r.leave && !r.warning || r.complete && !r.warning || !r.partial && !r.warning && [0,6].includes(new Date(r.date+'T12:00:00+07:00').getUTCDay())) return [];
+      if (r.future || r.leave && !r.warning || !r.partial && !r.warning && [0,6].includes(new Date(r.date+'T12:00:00+07:00').getUTCDay())) return [];
       const issues = r.overtime.flatMap(a => a.issues);
-      const needIn = !r.masuk.jam || issues.some(a => a.startsWith('Clockin '));
-      const needOut = !r.pulang.jam || issues.some(a => a.startsWith('Clockout '));
+      const needIn = true;
+      const needOut = true;
       const options = [];
       if (needIn && !r.masuk.blocked && !r.masuk.ambiguous) options.push('Masuk');
       if (needOut && !r.pulang.blocked && !r.pulang.ambiguous && !r.today) options.push('Pulang');
@@ -2192,11 +2193,34 @@
       document.getElementById('tabAjukanAbsenBtn').classList.add('active');
       document.getElementById('claimReqDate').value = date;
       document.getElementById('claimType').value = options.length === 2 ? 'MasukDanPulang' : options[0];
-      document.getElementById('claimTimeMasuk').value = '';
-      document.getElementById('claimTimePulang').value = '';
+      document.getElementById('claimTimeMasuk').value = r.masuk.jam || '';
+      document.getElementById('claimTimePulang').value = r.pulang.jam || '';
       desc.value = '';
       toggleTimeInputs();
       document.getElementById('claimReqDate').focus();
+    }
+    async function bukaLemburDariRekap(date) {
+      const r=rekapSayaRows.find(a=>a.date===date);
+      if(!r || !currentUser || r.overtime.some(a=>a.req.status==='Pending')) return;
+      const req=r.overtime.map(a=>a.req).sort((a,b)=>Number(b.status==='Disetujui')-Number(a.status==='Disetujui')||String(b.created_at).localeCompare(String(a.created_at)))[0];
+      if(!req) return;
+      if(document.getElementById('lemburReqDesc').value.trim()&&!confirm('Ganti isian lembur yang belum dikirim?'))return;
+      switchTab('lembur');
+      document.getElementById('lemburReqDate').value=date;
+      await evaluasiOpsiLembur();
+      const set=(id,v)=>document.getElementById(id).value=v;
+      set('lemburPreStart','09:00');set('lemburPreEnd','09:00');set('lemburPostStart','17:00');set('lemburPostEnd','17:00');
+      const choice=String(req.shift_choice||'');
+      for(const [label,a,b] of [['Sebelum Shift','lemburPreStart','lemburPreEnd'],['Setelah Shift','lemburPostStart','lemburPostEnd'],['Hari Libur:','lemburLiburStart','lemburLiburEnd']]){
+        const i=choice.indexOf(label);if(i<0)continue;
+        const m=choice.slice(i).match(/(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})/);
+        if(m){set(a,m[1]);set(b,m[2]);}
+      }
+      if(choice.includes('Saldo Cuti Kompensasi')&&!document.getElementById('optKompCKomp').disabled)set('lemburKompensasiSelect','Saldo Cuti Kompensasi');
+      else set('lemburKompensasiSelect','Upah Lembur');
+      set('lemburReqDesc','');
+      document.getElementById('lemburReqDesc').placeholder='Tuliskan alasan penyesuaian waktu lembur...';
+      document.getElementById('lemburReqDesc').focus();
     }
     function renderRekapSaya() {
       const list=document.getElementById('rekapSayaList'), summary=document.getElementById('rekapSayaRingkasan');
@@ -2213,9 +2237,10 @@
         const color=r.warning?'#b91c1c':r.complete?'#15803d':'#64748b';
         const overtime=r.overtime.length?r.overtime.map(a=>'<div style="margin-top:5px">'+esc(a.req.shift_choice||'Jam belum tersedia')+' · '+esc(a.req.status||'Status tidak diketahui')+(a.issues.length?'<div style="color:#b91c1c">⚠ '+a.issues.map(esc).join('<br>⚠ ')+'</div>':a.req.status==='Ditolak'?'':r.future?' · Belum dapat diverifikasi':' · Waktu sesuai presensi')+'</div>').join(''):'Tidak ada pengajuan lembur';
         const options = opsiKlaimRekap(r);
-        const action = options.length ? '<button type="button" class="btn-secondary" style="margin-top:8px" data-claim-date="'+esc(r.date)+'">Ajukan Klaim Presensi — '+(options.length===2?'Clockin &amp; Clockout':options[0]==='Masuk'?'Clockin':'Clockout')+'</button>' : (r.warning||!r.complete&&r.partial) && !r.future ? '<small>Jika klaim sudah diajukan atau data perlu verifikasi manual, hubungi SDM untuk koreksi.</small>' : '';
-        return '<div class="list-item" style="border-left:3px solid '+color+';padding:10px;overflow-wrap:anywhere"><b>'+esc(new Date(r.date+'T12:00:00+07:00').toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'short',year:'numeric'}))+'</b><div style="color:'+color+';font-weight:bold">'+label+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0"><div>Clockin<br>'+side(r.masuk)+'<br><small>'+notes(r.masuk)+'</small></div><div>Clockout<br>'+side(r.pulang)+'<br><small>'+notes(r.pulang)+'</small></div></div><div><b>Lembur:</b> '+overtime+'</div>'+action+'</div>';
+        const action = options.length ? '<button type="button" class="btn-secondary" style="margin-top:8px" data-claim-date="'+esc(r.date)+'">Ajukan Penyesuaian Waktu Presensi — '+(options.length===2?'Clockin &amp; Clockout':options[0]==='Masuk'?'Clockin':'Clockout')+'</button>' : (r.warning||!r.complete&&r.partial) && !r.future ? '<small>Jika klaim sudah diajukan atau data perlu verifikasi manual, hubungi SDM untuk koreksi.</small>' : '';
+        return '<div class="list-item" style="border-left:3px solid '+color+';padding:10px;overflow-wrap:anywhere"><b>'+esc(new Date(r.date+'T12:00:00+07:00').toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'short',year:'numeric'}))+'</b><div style="color:'+color+';font-weight:bold">'+label+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0"><div>Clockin<br>'+side(r.masuk)+'<br><small>'+notes(r.masuk)+'</small></div><div>Clockout<br>'+side(r.pulang)+'<br><small>'+notes(r.pulang)+'</small></div></div><div><b>Lembur:</b> '+overtime+'</div>'+action+(r.overtime.length&&!r.overtime.some(a=>a.req.status==='Pending')?'<button type="button" class="btn-secondary" data-lembur-date="'+esc(r.date)+'">Ajukan Penyesuaian Waktu Lembur</button>':'')+'</div>';
       }).join('')||'Tidak ada tanggal sesuai filter.';
+      list.querySelectorAll('[data-lembur-date]').forEach(btn=>btn.addEventListener('click',()=>bukaLemburDariRekap(btn.dataset.lemburDate)));
       list.querySelectorAll('[data-claim-date]').forEach(btn=>btn.addEventListener('click',()=>bukaKlaimDariRekap(btn.dataset.claimDate)));
     }
 
@@ -2297,7 +2322,7 @@
 
           const reqHariIni = (requests || []).filter(r => r.user_id === uId && (bersihkanTanggal(r.date) === tglStr || (r.description && r.description.includes(tglStr))));
           const cutiApproved = reqHariIni.find(r => (r.type === 'cuti' || r.type === 'izin') && r.status === 'Disetujui');
-          const lemburApproved = reqHariIni.find(r => r.type === 'lembur' && r.status === 'Disetujui');
+          const lemburApproved = reqHariIni.filter(r => r.type === 'lembur' && r.status === 'Disetujui').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||String(b.id).localeCompare(String(a.id)))[0];
           const shiftApproved = reqHariIni.find(r => r.type === 'shift' && r.status === 'Disetujui');
 
           let shiftKerjaText = "FT (09.00 - 17.00)";
@@ -2473,7 +2498,9 @@
 
       let no = 1;
 
-      requests.forEach(req => {
+      const latestLembur=new Map();
+      for(const req of [...requests].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||String(b.id).localeCompare(String(a.id)))){const k=req.user_id+'|'+req.date;if(!latestLembur.has(k))latestLembur.set(k,req);}
+      latestLembur.forEach(req => {
         const uId = req.user_id;
         if (filterUser !== 'ALL' && uId !== filterUser) return;
 
