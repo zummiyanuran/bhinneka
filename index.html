@@ -497,6 +497,8 @@
         <!-- TAB SUPER ADMIN: KELOLA AKUN -->
         <h4 style="margin-bottom:6px;">Kelola Akun, Saldo Cuti, Offboard & Password</h4>
         
+        <button id="adminExportEmployees" class="btn-secondary" style="margin-bottom:8px;" onclick="exportDataKepegawaian()">📥 Ekspor Data Kepegawaian (Excel)</button>
+        <small style="display:block;margin-bottom:8px;color:#64748b;">Unduh seluruh profil terdaftar. Dokumen berisi data pribadi; gunakan hanya untuk keperluan kedinasan.</small>
         <input type="text" id="adminSearchUser" placeholder="🔍 Cari nama pengguna..." onkeyup="filterUserAdminList()" style="margin-bottom:8px;">
         
         <div id="adminUserList" style="max-height:250px; overflow-y:auto;"></div>
@@ -1823,6 +1825,55 @@
         approvalDalamProses.delete(id);
         buttons.forEach(b => b.disabled = false);
         setTimeout(() => notice.remove(),15000);
+      }
+    }
+
+    async function exportDataKepegawaian() {
+      if (userProfile?.role !== 'superadmin') return alert('Akses khusus Super Admin.');
+      const button = document.getElementById('adminExportEmployees');
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        const { data: auth, error: authError } = await supabaseClient.auth.getUser();
+        if (authError || !auth?.user) throw new Error('Sesi tidak valid. Silakan masuk kembali.');
+        const { data: profile, error: profileError } = await supabaseClient.from('profiles').select('role').eq('id', auth.user.id).single();
+        if (profileError || profile?.role !== 'superadmin') throw new Error('Akses khusus Super Admin.');
+        if (typeof XLSX === 'undefined') throw new Error('Pustaka Excel belum tersedia.');
+        const rows = [];
+        for (let offset = 0; ; offset += 500) {
+          const { data, error } = await supabaseClient.from('profiles')
+            .select('id,nama_lengkap,full_name,email,phone_number,role,unit_kerja,supervisor_id,tanggal_bergabung,tanggal_berakhir,saldo_cuti_tahunan,saldo_cuti_kompensasi')
+            .order('id').range(offset, offset + 499);
+          if (error) throw error;
+          rows.push(...(data || []));
+          if (!data || data.length < 500) break;
+        }
+        if (!rows.length) return alert('Tidak ada data kepegawaian.');
+        const names = new Map(rows.map(p => [p.id, p.nama_lengkap || p.full_name || '']));
+        rows.sort((a,b) => String(a.nama_lengkap || a.full_name || '').localeCompare(String(b.nama_lengkap || b.full_name || ''), 'id'));
+        const formatted = rows.map((p,i) => ({
+          'No.': i + 1,
+          'Nama Lengkap': String(p.nama_lengkap || p.full_name || ''),
+          'Alamat Email': String(p.email || ''),
+          'Nomor Telepon / WA': String(p.phone_number || ''),
+          'Jabatan / Tingkatan': formatRoleLabel(p.role),
+          'Unit Kerja / Divisi': String(p.unit_kerja || ''),
+          'Atasan Langsung': names.get(p.supervisor_id) || '',
+          'Tanggal Bergabung': String(p.tanggal_bergabung || ''),
+          'Tanggal Berakhir': String(p.tanggal_berakhir || ''),
+          'Saldo Cuti Tahunan': p.saldo_cuti_tahunan ?? '',
+          'Saldo Cuti Kompensasi': p.saldo_cuti_kompensasi ?? ''
+        }));
+        const ws = XLSX.utils.json_to_sheet(formatted);
+        ws['!cols'] = [6,32,38,24,48,32,32,20,20,22,24].map(wch => ({wch}));
+        ws['!autofilter'] = {ref: ws['!ref']};
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Data Kepegawaian');
+        XLSX.writeFile(wb, 'Data_Kepegawaian_Komnas_Perempuan_' + new Date().toISOString().slice(0,10) + '.xlsx');
+      } catch (error) {
+        alert('Gagal ekspor data kepegawaian: ' + (error.message || error));
+      } finally {
+        button.disabled = false;
       }
     }
 
