@@ -2577,10 +2577,14 @@
 
         const tglDisplay = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 
-        let tujuanLembur = req.description || '-';
-        if (tujuanLembur.includes(']')) {
-          tujuanLembur = tujuanLembur.split(']').slice(1).join(']').trim();
+        let tujuanLembur = (req.description || '').replace(/^\[Tanggal:\s*[^\]]+\]\s*/i, '');
+        const prefixLembur = shiftChoice ? `Lembur (${shiftChoice}) - ` : '';
+        if (prefixLembur && tujuanLembur.startsWith(prefixLembur)) {
+          tujuanLembur = tujuanLembur.slice(prefixLembur.length);
+        } else {
+          tujuanLembur = tujuanLembur.replace(/^Lembur\s*\((?:Hari Kerja|Hari Libur):[^\n]*?\)\s*-\s*/i, '');
         }
+        tujuanLembur = tujuanLembur.trim() || '-';
 
         rows.push([
           no++,
