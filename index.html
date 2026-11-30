@@ -2511,8 +2511,8 @@
       };
 
       const rows = [
-        ['', '', '', '', '', '', '', 'Waktu Lembur', '', '', '', 'Waktu Kerja', ''],
-        ['No', 'Nama', 'Jabatan', 'Unit Kerja', 'Tanggal Lembur', 'Tujuan Lembur', 'Jam lembur yang diajukan', 'Mulai', 'Selesai', 'Jumlah jam Lembur', 'Jumlah Jam Lembur yang Dapat Diklaim', 'Mulai', 'Selesai']
+        ['', '', '', '', '', '', '', 'Waktu Lembur', '', '', '', 'Waktu Kerja', '', ''],
+        ['No', 'Nama', 'Jabatan', 'Unit Kerja', 'Tanggal Lembur', 'Tujuan Lembur', 'Jam lembur yang diajukan', 'Mulai', 'Selesai', 'Jumlah jam Lembur', 'Jumlah Jam Lembur yang Dapat Diklaim', 'Mulai', 'Selesai', 'Jenis Kompensasi']
       ];
 
       let no = 1;
@@ -2543,6 +2543,8 @@
         let jamMulaiLembur = '-';
         let jamSelesaiLembur = '-';
         let shiftChoice = req.shift_choice || '';
+        const pilihanKompensasi = (shiftChoice.match(/\bKompensasi:\s*([^|]+)/i)?.[1] || '').trim().toLowerCase();
+        const jenisKompensasi = pilihanKompensasi === 'upah lembur' ? 'Upah Lembur' : /^(saldo )?cuti kompensasi(?:\s*\(ckomp\))?$/.test(pilihanKompensasi) ? 'Cuti Kompensasi' : 'Tidak tercatat';
 
         const timeMatches = shiftChoice.match(/(\d{2}:\d{2})/g);
         if (timeMatches && timeMatches.length >= 2) {
@@ -2593,7 +2595,8 @@
           `${totalJamLembur}:00:00`,
           jamDapatDiklaim,
           kerjaMulai,
-          kerjaSelesai
+          kerjaSelesai,
+          jenisKompensasi
         ]);
       });
 
