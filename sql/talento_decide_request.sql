@@ -1,19 +1,13 @@
--- Existing duplicate Pending claims must not block the first approval.
+-- Only pending requests block a new request of the same day and kind.
 create or replace function public.prevent_duplicate_active_attendance_claims()
-returns trigger language plpgsql set search_path = '' as $$
-declare claim_kind text; approving_existing boolean := false;
+returns trigger language plpgsql security invoker set search_path = '' as $$
+declare k text;
 begin
- if new.type is distinct from 'claim_absen' or new.status not in ('Pending','Disetujui') then return new; end if;
- claim_kind := lower(split_part(btrim(new.shift_choice),' ',1));
- if tg_op = 'UPDATE' then
-   if old.type = new.type and old.user_id = new.user_id and old.date = new.date and lower(split_part(btrim(old.shift_choice),' ',1)) = claim_kind and old.status in ('Pending','Disetujui') then
-     if new.status = old.status then return new; end if;
-     approving_existing := old.status='Pending' and new.status='Disetujui';
-   end if;
- end if;
- perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(new.user_id::text || '|' || new.date::text || '|' || claim_kind,0));
- if exists (select 1 from public.requests r where r.user_id=new.user_id and r.date=new.date and r.type='claim_absen' and r.status in ('Pending','Disetujui') and (not approving_existing or r.status='Disetujui') and lower(split_part(btrim(r.shift_choice),' ',1))=claim_kind and r.id is distinct from new.id) then
-   raise exception using errcode='23505', message='Klaim presensi untuk tanggal dan jenis ini sudah diajukan atau disetujui. Periksa duplikasi.';
+ if new.type not in ('claim_absen','lembur') or new.status is distinct from 'Pending' then return new; end if;
+ k := case when new.type='lembur' then 'lembur' else lower(split_part(btrim(new.shift_choice),' ',1)) end;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(new.user_id::text || '|' || new.date::text || '|' || k,0));
+ if exists (select 1 from public.requests r where r.user_id=new.user_id and r.date=new.date and r.type=new.type and r.status='Pending' and r.id is distinct from new.id and (new.type='lembur' or lower(split_part(btrim(r.shift_choice),' ',1))=k)) then
+   raise exception using errcode='23505', message='Pengajuan sejenis masih Pending.';
  end if;
  return new;
 end;
@@ -31,6 +25,8 @@ declare
   kind text;
   clock_time text;
   att_id uuid;
+  old_credit integer := 0;
+  new_credit integer := 0;
 begin
   if auth.uid() is null or p_status is null or p_status not in ('Disetujui','Ditolak') then
     raise exception 'Aksi tidak valid';
@@ -57,9 +53,16 @@ begin
       update public.profiles set saldo_cuti_kompensasi=greatest(0,coalesce(saldo_cuti_kompensasi,0)-1) where id=r.user_id;
       if not found then raise exception 'Saldo gagal diperbarui'; end if;
     end if;
-    if r.type='lembur' and choice like '%Saldo Cuti Kompensasi%' then
-      update public.profiles set saldo_cuti_kompensasi=coalesce(saldo_cuti_kompensasi,0)+1 where id=r.user_id;
-      if not found then raise exception 'Saldo gagal diperbarui'; end if;
+    if r.type='lembur' then
+      select case when shift_choice like '%Saldo Cuti Kompensasi%' then 1 else 0 end into old_credit
+      from public.requests where user_id=r.user_id and date=r.date and type='lembur' and status='Disetujui'
+      order by created_at desc,id desc limit 1;
+      new_credit := case when choice like '%Saldo Cuti Kompensasi%' then 1 else 0 end;
+      if new_credit <> coalesce(old_credit,0) then
+        update public.profiles set saldo_cuti_kompensasi=coalesce(saldo_cuti_kompensasi,0)+new_credit-coalesce(old_credit,0)
+        where id=r.user_id and coalesce(saldo_cuti_kompensasi,0)+new_credit-coalesce(old_credit,0)>=0;
+        if not found then raise exception 'Saldo kompensasi tidak cukup untuk koreksi; hubungi SDM'; end if;
+      end if;
     end if;
     if r.type='claim_absen' then
       kind := split_part(choice,' ',1);
