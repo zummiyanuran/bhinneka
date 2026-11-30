@@ -2493,12 +2493,19 @@
         }
       } catch (e) { console.log("Gagal memuat libur", e); }
 
-      const { data: allUsers } = await supabaseClient.from('profiles').select('*');
+      let allUsers, allRequests, attendances;
+      try {
+        [allUsers, allRequests, attendances] = await Promise.all([
+          ambilSemua('profiles'),
+          ambilSemua('requests'),
+          ambilSemua('attendances')
+        ]);
+      } catch (err) {
+        return alert('Gagal memuat data rekapitulasi lembur: ' + (err.message || err));
+      }
       const usersMap = {};
       if (allUsers) allUsers.forEach(u => usersMap[u.id] = u);
-
-      const { data: requests } = await supabaseClient.from('requests').select('*').eq('type', 'lembur').eq('status', 'Disetujui');
-      const { data: attendances } = await supabaseClient.from('attendances').select('*');
+      const requests = allRequests.filter(r => r.type === 'lembur' && r.status === 'Disetujui');
 
       if (!requests || requests.length === 0) {
         return alert("Tidak ada data lembur yang disetujui pada sistem!");
@@ -2572,8 +2579,16 @@
         const absenMasuk = attHariIni.find(a => a.tipe === 'Masuk');
         const absenPulang = attHariIni.find(a => a.tipe === 'Pulang');
 
-        const kerjaMulai = absenMasuk ? absenMasuk.jam_masuk : '-';
-        const kerjaSelesai = absenPulang ? absenPulang.jam_masuk : '-';
+        let kerjaMulai = absenMasuk ? absenMasuk.jam_masuk : '-';
+        let kerjaSelesai = absenPulang ? absenPulang.jam_masuk : '-';
+
+        // Samakan pembacaan klaim dengan Rekap Presensi Super Admin.
+        for (const claim of allRequests.filter(r => r.user_id === uId && r.type === 'claim_absen' && r.status === 'Disetujui' && r.date === tglReq).sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)))) {
+          const match = /^(Masuk|Pulang)\s*\((\d{2}:\d{2})\)/i.exec(claim.shift_choice || '');
+          if (!match) continue;
+          if (match[1].toLowerCase() === 'masuk' && kerjaMulai === '-') kerjaMulai = match[2];
+          if (match[1].toLowerCase() === 'pulang' && kerjaSelesai === '-') kerjaSelesai = match[2];
+        }
 
         const tglDisplay = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 
