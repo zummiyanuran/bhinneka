@@ -137,6 +137,7 @@
       <!-- TAB NAVIGASI -->
       <div class="nav-tabs">
         <button id="tabAbsenBtn" class="active" onclick="switchTab('absen')">Presensi</button>
+        <button id="tabRekapSayaBtn" onclick="switchTab('rekapSaya')">Rekap Saya</button>
         <button id="tabShiftBtn" onclick="switchTab('shift')">Jadwal Shift</button>
         <button id="tabAjukanAbsenBtn" onclick="switchTab('ajukanPresensi')">Klaim Presensi</button>
         <button id="tabCutiBtn" onclick="switchTab('cuti')">Cuti</button>
@@ -168,6 +169,16 @@
         <div id="riwayatList" style="max-height:160px; overflow-y:auto;"></div>
       </div>
 
+      <div id="tabRekapSaya" class="hidden" style="text-align:left">
+        <h4>Rekap Presensi &amp; Lembur Saya</h4>
+        <div class="filter-month-box"><label for="rekapSayaBulan">Pilih bulan:</label><input type="month" id="rekapSayaBulan" onchange="muatRekapSaya()"></div>
+        <button type="button" onclick="muatRekapSaya()">Segarkan data</button>
+        <div id="rekapSayaRingkasan" aria-live="polite" style="margin:12px 0"></div>
+        <label for="rekapSayaFilter">Tampilkan:</label>
+        <select id="rekapSayaFilter" onchange="renderRekapSaya()"><option value="all">Semua tanggal</option><option value="problem">Perlu pemeriksaan</option><option value="overtime">Ada pengajuan lembur</option></select>
+        <div id="rekapSayaList" style="margin-top:10px"></div>
+        <small>Indikator kesesuaian waktu bukan keputusan kelayakan atau pembayaran lembur.</small>
+      </div>
       <!-- TAB 2: JADWAL SHIFT BULANAN -->
       <div id="tabShift" class="hidden">
         <h4 style="margin-bottom:6px;">Jadwal Shift & Presensi Bulanan</h4>
@@ -824,7 +835,7 @@
     }
 
     function switchTab(tabName) {
-      ['absen', 'shift', 'ajukanAbsen', 'cuti', 'lembur', 'tukarShift', 'approve', 'admin', 'rekan', 'profil'].forEach(t => {
+      ['absen', 'rekapSaya', 'shift', 'ajukanAbsen', 'cuti', 'lembur', 'tukarShift', 'approve', 'admin', 'rekan', 'profil'].forEach(t => {
         const el = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
         const btn = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1) + 'Btn');
         if (el) el.classList.add('hidden');
@@ -846,6 +857,7 @@
           muatShiftHariIni();
         }); 
       }
+      if (tabName === 'rekapSaya') muatRekapSaya();
       if (tabName === 'rekan') muatRekan();
       if (tabName === 'shift') { segarkanDataShift(); }
       if (tabName === 'ajukanPresensi' || tabName === 'ajukanAbsen') muatRiwayatClaim();
@@ -2065,6 +2077,107 @@
         if (!data || data.length < 500) return rows;
       }
     }
+
+    let rekapSayaRows = [], rekapSayaGeneration = 0;
+    function rekapJam(value) {
+      const m = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/.exec(String(value || '').trim());
+      return m ? m[1]+':'+m[2] : '';
+    }
+    function rekapMenit(value) {
+      const jam = rekapJam(value);
+      return jam ? Number(jam.slice(0,2))*60+Number(jam.slice(3)) : null;
+    }
+    function rekapSisi(att, req, kind) {
+      const entries = att.filter(a => a.tipe === kind);
+      const claims = req.filter(a => a.type === 'claim_absen' && String(a.shift_choice || '').split(/\s+/)[0].toLowerCase() === kind.toLowerCase());
+      const approved = claims.filter(a => a.status === 'Disetujui');
+      const claimTime = a => rekapJam((String(a.shift_choice || '').match(/\((\d{2}:\d{2})\)/) || [])[1]);
+      const records = entries.map(a => {
+        const jam = rekapJam(a.jam_masuk), alamat = String(a.alamat || '');
+        const method = /KLAIM DISETUJUI/i.test(alamat) ? 'Klaim disetujui' :
+          /super\s*admin|penyesuaian presensi/i.test(alamat) ? 'Penyesuaian admin' :
+          approved.some(c => claimTime(c) === jam) ? 'Klaim disetujui (indikasi)' :
+          a.latitude != null && a.longitude != null ? 'GPS (indikasi)' : 'Sumber tidak diketahui';
+        return {jam, method};
+      });
+      if (!records.length) approved.forEach(c => records.push({jam:claimTime(c),method:'Klaim disetujui (belum tercatat di presensi)'}));
+      const valid = records.filter(a => a.jam);
+      return {jam: valid.length === 1 ? valid[0].jam : '', records,
+        notes: claims.filter(a => a.status !== 'Disetujui').map(a => 'Klaim '+(claimTime(a)||'')+' — '+(a.status||'Status tidak diketahui')),
+        ambiguous: records.length > 1 || approved.length > 1 || records.some(a=>!a.jam)};
+    }
+    function rekapCekLembur(req, masuk, pulang) {
+      const text = String(req.shift_choice || '').split('|')[0];
+      const ranges = [...text.matchAll(/(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})/g)];
+      if (req.status === 'Ditolak') return [];
+      if (!ranges.length) return ['Format jam lembur tidak dikenali'];
+      if (masuk.ambiguous || pulang.ambiguous) return ['Data presensi ganda atau tidak valid'];
+      const i = rekapMenit(masuk.jam), o = rekapMenit(pulang.jam);
+      if (i === null || o === null) return ['Clockin atau clockout belum lengkap'];
+      if (o < i) return ['Presensi lintas tengah malam perlu verifikasi manual'];
+      const issues = [];
+      ranges.forEach(m => {
+        const a = rekapMenit(m[1]), b = rekapMenit(m[2]);
+        if (a === null || b === null || b <= a) issues.push('Rentang lembur '+m[0]+' perlu verifikasi manual');
+        else {
+          if (i > a) issues.push('Clockin '+masuk.jam+' lebih lambat dari awal lembur '+m[1]);
+          if (o < b) issues.push('Clockout '+pulang.jam+' lebih awal dari akhir lembur '+m[2]);
+        }
+      });
+      return [...new Set(issues)];
+    }
+    async function muatRekapSaya() {
+      if (!currentUser) return;
+      const generation = ++rekapSayaGeneration, uid = currentUser.id;
+      const picker = document.getElementById('rekapSayaBulan');
+      if (!picker.value) picker.value = tanggalWIB(new Date()).slice(0,7);
+      const list = document.getElementById('rekapSayaList'), summary = document.getElementById('rekapSayaRingkasan');
+      rekapSayaRows = []; list.textContent = 'Memuat data...'; summary.textContent = '';
+      if (!/^\d{4}-\d{2}$/.test(picker.value)) {list.textContent='Pilih bulan yang valid.';return;}
+      const [y,m] = picker.value.split('-').map(Number);
+      const count = new Date(y,m,0).getDate();
+      const first = picker.value+'-01', next = m===12 ? (y+1)+'-01-01' : y+'-'+String(m+1).padStart(2,'0')+'-01';
+      try {
+        const [att,req] = await Promise.all([
+          ambilSemua('attendances',q=>q.eq('user_id',uid).gte('created_at',first+'T00:00:00+07:00').lt('created_at',next+'T00:00:00+07:00')),
+          ambilSemua('requests',q=>q.eq('user_id',uid).gte('date',first).lt('date',next).in('type',['claim_absen','lembur','cuti','izin']))
+        ]);
+        if (generation !== rekapSayaGeneration || currentUser?.id !== uid) return;
+        const today = tanggalWIB(new Date());
+        rekapSayaRows = Array.from({length:count},(_,n)=>{
+          const date = first.slice(0,8)+String(n+1).padStart(2,'0');
+          const aa=att.filter(a=>tanggalWIB(a.created_at)===date), rr=req.filter(a=>String(a.date).slice(0,10)===date);
+          const masuk=rekapSisi(aa,rr,'Masuk'), pulang=rekapSisi(aa,rr,'Pulang');
+          const complete=!!(masuk.jam && pulang.jam && !masuk.ambiguous && !pulang.ambiguous);
+          const leave=rr.some(a=>['cuti','izin'].includes(a.type)&&a.status==='Disetujui');
+          const overtime=rr.filter(a=>a.type==='lembur').map(a=>({req:a,issues:date>today?[]:rekapCekLembur(a,masuk,pulang)}));
+          const warning=overtime.some(a=>a.issues.length);
+          const partial=!!(masuk.records.length || pulang.records.length || masuk.notes.length || pulang.notes.length);
+          return {date,masuk,pulang,complete,leave,overtime,warning,partial,future:date>today,today:date===today};
+        });
+        renderRekapSaya();
+      } catch(e) {
+        if(generation===rekapSayaGeneration) list.textContent='Gagal memuat rekap. Silakan segarkan data.';
+      }
+    }
+    function renderRekapSaya() {
+      const list=document.getElementById('rekapSayaList'), summary=document.getElementById('rekapSayaRingkasan');
+      if(!rekapSayaRows.length)return;
+      const mode=document.getElementById('rekapSayaFilter').value;
+      const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const problem=r=>!r.future&&(r.warning||(!r.complete&&r.partial&&!r.leave));
+      const side=a=>a.records.length?a.records.map(v=>'<b>'+esc(v.jam||'—')+'</b> · '+esc(v.method)).join('<br>'):'—';
+      const notes=a=>a.notes.map(esc).join('<br>');
+      const rows=rekapSayaRows;
+      summary.textContent='Lengkap: '+rows.filter(r=>r.complete).length+' hari | Presensi sebagian / perlu diperiksa: '+rows.filter(r=>!r.future&&!r.complete&&r.partial&&!r.leave).length+' hari | Ada pengajuan lembur: '+rows.filter(r=>r.overtime.length).length+' hari | Lembur perlu diperiksa: '+rows.filter(r=>r.warning).length+' hari';
+      list.innerHTML=rows.filter(r=>mode==='all'||(mode==='problem'?problem(r):r.overtime.length)).map(r=>{
+        const label=r.warning?'⚠ Lembur perlu diperiksa':r.complete?'Presensi lengkap':r.future?'Belum berlangsung':r.leave?'Cuti/izin disetujui':r.today?'Hari berjalan':r.partial?'Presensi belum lengkap':'Tidak ada data presensi';
+        const color=r.warning?'#b91c1c':r.complete?'#15803d':'#64748b';
+        const overtime=r.overtime.length?r.overtime.map(a=>'<div style="margin-top:5px">'+esc(a.req.shift_choice||'Jam belum tersedia')+' · '+esc(a.req.status||'Status tidak diketahui')+(a.issues.length?'<div style="color:#b91c1c">⚠ '+a.issues.map(esc).join('<br>⚠ ')+'</div>':a.req.status==='Ditolak'?'':r.future?' · Belum dapat diverifikasi':' · Waktu sesuai presensi')+'</div>').join(''):'Tidak ada pengajuan lembur';
+        return '<div class="list-item" style="border-left:3px solid '+color+';padding:10px;overflow-wrap:anywhere"><b>'+esc(new Date(r.date+'T12:00:00+07:00').toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'short',year:'numeric'}))+'</b><div style="color:'+color+';font-weight:bold">'+label+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0"><div>Clockin<br>'+side(r.masuk)+'<br><small>'+notes(r.masuk)+'</small></div><div>Clockout<br>'+side(r.pulang)+'<br><small>'+notes(r.pulang)+'</small></div></div><div><b>Lembur:</b> '+overtime+'</div></div>';
+      }).join('')||'Tidak ada tanggal sesuai filter.';
+    }
+
     function tanggalWIB(value) {
       if (!value) return '';
       if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
