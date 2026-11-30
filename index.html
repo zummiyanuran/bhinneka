@@ -2174,9 +2174,8 @@
     }
     function opsiKlaimRekap(r) {
       if (r.future || r.leave && !r.warning || !r.partial && !r.warning && [0,6].includes(new Date(r.date+'T12:00:00+07:00').getUTCDay())) return [];
-      const issues = r.overtime.flatMap(a => a.issues);
-      const needIn = true;
-      const needOut = true;
+      const needIn = !r.masuk.jam;
+      const needOut = !r.pulang.jam;
       const options = [];
       if (needIn && !r.masuk.blocked && !r.masuk.ambiguous) options.push('Masuk');
       if (needOut && !r.pulang.blocked && !r.pulang.ambiguous && !r.today) options.push('Pulang');
@@ -2201,7 +2200,7 @@
     }
     async function bukaLemburDariRekap(date) {
       const r=rekapSayaRows.find(a=>a.date===date);
-      if(!r || !currentUser || r.overtime.some(a=>a.req.status==='Pending')) return;
+      if(!r || !currentUser || !r.overtime.length) return;
       const req=r.overtime.map(a=>a.req).sort((a,b)=>Number(b.status==='Disetujui')-Number(a.status==='Disetujui')||String(b.created_at).localeCompare(String(a.created_at)))[0];
       if(!req) return;
       if(document.getElementById('lemburReqDesc').value.trim()&&!confirm('Ganti isian lembur yang belum dikirim?'))return;
@@ -2238,7 +2237,7 @@
         const overtime=r.overtime.length?r.overtime.map(a=>'<div style="margin-top:5px">'+esc(a.req.shift_choice||'Jam belum tersedia')+' · '+esc(a.req.status||'Status tidak diketahui')+(a.issues.length?'<div style="color:#b91c1c">⚠ '+a.issues.map(esc).join('<br>⚠ ')+'</div>':a.req.status==='Ditolak'?'':r.future?' · Belum dapat diverifikasi':' · Waktu sesuai presensi')+'</div>').join(''):'Tidak ada pengajuan lembur';
         const options = opsiKlaimRekap(r);
         const action = options.length ? '<button type="button" class="btn-secondary" style="margin-top:8px" data-claim-date="'+esc(r.date)+'">Ajukan Penyesuaian Waktu Presensi — '+(options.length===2?'Clockin &amp; Clockout':options[0]==='Masuk'?'Clockin':'Clockout')+'</button>' : (r.warning||!r.complete&&r.partial) && !r.future ? '<small>Jika klaim sudah diajukan atau data perlu verifikasi manual, hubungi SDM untuk koreksi.</small>' : '';
-        return '<div class="list-item" style="border-left:3px solid '+color+';padding:10px;overflow-wrap:anywhere"><b>'+esc(new Date(r.date+'T12:00:00+07:00').toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'short',year:'numeric'}))+'</b><div style="color:'+color+';font-weight:bold">'+label+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0"><div>Clockin<br>'+side(r.masuk)+'<br><small>'+notes(r.masuk)+'</small></div><div>Clockout<br>'+side(r.pulang)+'<br><small>'+notes(r.pulang)+'</small></div></div><div><b>Lembur:</b> '+overtime+'</div>'+action+(r.overtime.length&&!r.overtime.some(a=>a.req.status==='Pending')?'<button type="button" class="btn-secondary" data-lembur-date="'+esc(r.date)+'">Ajukan Penyesuaian Waktu Lembur</button>':'')+'</div>';
+        return '<div class="list-item" style="border-left:3px solid '+color+';padding:10px;overflow-wrap:anywhere"><b>'+esc(new Date(r.date+'T12:00:00+07:00').toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'short',year:'numeric'}))+'</b><div style="color:'+color+';font-weight:bold">'+label+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0"><div>Clockin<br>'+side(r.masuk)+'<br><small>'+notes(r.masuk)+'</small></div><div>Clockout<br>'+side(r.pulang)+'<br><small>'+notes(r.pulang)+'</small></div></div><div><b>Lembur:</b> '+overtime+'</div>'+action+(r.overtime.length?'<button type="button" class="btn-secondary" style="margin-top:8px;background:#d97706;color:#fff" data-lembur-date="'+esc(r.date)+'">Ajukan Perbaikan Data Lembur</button>':'')+'</div>';
       }).join('')||'Tidak ada tanggal sesuai filter.';
       list.querySelectorAll('[data-lembur-date]').forEach(btn=>btn.addEventListener('click',()=>bukaLemburDariRekap(btn.dataset.lemburDate)));
       list.querySelectorAll('[data-claim-date]').forEach(btn=>btn.addEventListener('click',()=>bukaKlaimDariRekap(btn.dataset.claimDate)));
