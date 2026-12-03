@@ -51,7 +51,7 @@ begin
   end if;
   return new;
 end;
-$;
+$
 drop trigger if exists talento_guard_cancel_insert on public.requests;
 create trigger talento_guard_cancel_insert before insert on public.requests for each row execute function public.talento_guard_cancel_insert();
 commit;
