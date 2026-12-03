@@ -52,6 +52,8 @@
     .badge-pending { background: #fef3c7; color: #d97706; }
     .badge-approved { background: #dcfce7; color: #15803d; }
     .badge-rejected { background: #fee2e2; color: #b91c1c; }
+    .badge-cancelled { background: #e2e8f0; color: #334155; }
+    .btn-cancel-request { margin-top:8px; padding:6px 12px; border:1px solid #b91c1c; border-radius:6px; background:transparent; color:#b91c1c; cursor:pointer; }
     .role-badge { display: inline-block; background: #e0e7ff; color: #4338ca; padding: 2px 8px; border-radius: 12px; font-size: 10px; font-weight: bold; margin-bottom: 4px; }
     .unit-badge { display: inline-block; background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 12px; font-size: 10px; font-weight: bold; margin-bottom: 8px; }
     .filter-month-box { background: #f8fafc; padding: 8px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -357,6 +359,7 @@
             <option value="Pending">Menunggu Persetujuan</option>
             <option value="Disetujui">Disetujui</option>
             <option value="Ditolak">Ditolak</option>
+            <option value="Dibatalkan">Dibatalkan</option>
           </select>
 
           <div id="approvalRoleFilterBox" class="hidden">
@@ -1565,6 +1568,42 @@
       }
     }
 
+
+    const pembatalanDalamProses = new Set();
+    function escapeCancellationText(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    }
+    function kontrolPembatalan(item) {
+      if (item.status === 'Dibatalkan') {
+        const waktu = item.cancelled_at ? new Date(item.cancelled_at).toLocaleString('id-ID', {timeZone:'Asia/Jakarta'}) + ' WIB' : '-';
+        return '<small style="display:block;color:#64748b;">Dibatalkan: ' + escapeCancellationText(waktu) + (item.cancellation_reason ? ' · ' + escapeCancellationText(item.cancellation_reason) : '') + '</small>';
+      }
+      if (item.status !== 'Pending' || item.user_id !== currentUser?.id || !/^[0-9a-f-]{36}$/i.test(String(item.id))) return '';
+      return `<button type="button" class="btn-cancel-request" onclick="batalkanPengajuan('${item.id}', this)">Batalkan Pengajuan</button>`;
+    }
+    async function batalkanPengajuan(id, button) {
+      if (!currentUser?.id || pembatalanDalamProses.has(id)) return;
+      if (!confirm('Batalkan pengajuan ini? Pengajuan tidak akan diproses lebih lanjut.')) return;
+      const alasan = prompt('Alasan pembatalan (opsional, maksimal 500 karakter):', '');
+      if (alasan === null) return;
+      if (alasan.length > 500) return alert('Alasan maksimal 500 karakter.');
+      pembatalanDalamProses.add(id);
+      button.disabled = true;
+      try {
+        const {data,error} = await supabaseClient.rpc('talento_cancel_request', {p_id:id,p_reason:alasan.trim() || null});
+        if (error) throw error;
+        if (data !== 'Dibatalkan') throw new Error('Status pembatalan belum terkonfirmasi.');
+        alert('Pengajuan berhasil dibatalkan.');
+      } catch (err) {
+        alert('Pembatalan belum berhasil: ' + (err.message || err));
+      } finally {
+        pembatalanDalamProses.delete(id);
+        button.disabled = false;
+        await segarkanDataShift();
+        if (document.getElementById('approvalList') && ['superadmin','admin'].includes(userProfile?.role)) await muatDaftarPersetujuan();
+      }
+    }
+
     async function muatRiwayatCuti() {
       const list = document.getElementById('riwayatCutiList');
       const { data } = await supabaseClient
@@ -1580,12 +1619,14 @@
           const st = item.status || 'Pending';
           if (st === 'Disetujui') badgeClass = 'badge-approved';
           if (st === 'Ditolak') badgeClass = 'badge-rejected';
+          if (st === 'Dibatalkan') badgeClass = 'badge-cancelled';
 
           return `
             <div class="list-item">
               <div><b>Jenis Cuti:</b> <span style="color:#60358b; font-weight:bold;">${item.shift_choice || 'Cuti'}</span></div>
               <div><b>Keterangan:</b> ${item.description || '-'}</div>
               <div style="margin-top:4px;">Status: <span class="status-badge-info ${badgeClass}">${st}</span></div>
+              ${kontrolPembatalan(item)}
             </div>
           `;
         }).join('');
@@ -1609,12 +1650,14 @@
           const st = item.status || 'Pending';
           if (st === 'Disetujui') badgeClass = 'badge-approved';
           if (st === 'Ditolak') badgeClass = 'badge-rejected';
+          if (st === 'Dibatalkan') badgeClass = 'badge-cancelled';
 
           return `
             <div class="list-item">
               <div><b>Detail Lembur:</b> ${item.shift_choice || '-'}</div>
               <div><b>Keterangan:</b> ${item.description || '-'}</div>
               <div style="margin-top:4px;">Status: <span class="status-badge-info ${badgeClass}">${st}</span></div>
+              ${kontrolPembatalan(item)}
             </div>
           `;
         }).join('');
@@ -1638,11 +1681,13 @@
           const st = item.status || 'Pending';
           if (st === 'Disetujui') badgeClass = 'badge-approved';
           if (st === 'Ditolak') badgeClass = 'badge-rejected';
+          if (st === 'Dibatalkan') badgeClass = 'badge-cancelled';
 
           return `
             <div class="list-item">
               <div><b>Keterangan:</b> ${item.description || '-'}</div>
               <div style="margin-top:4px;">Status: <span class="status-badge-info ${badgeClass}">${st}</span></div>
+              ${kontrolPembatalan(item)}
             </div>
           `;
         }).join('');
@@ -1678,12 +1723,14 @@
           const st = item.status || 'Pending';
           if (st === 'Disetujui') badgeClass = 'badge-approved';
           if (st === 'Ditolak') badgeClass = 'badge-rejected';
+          if (st === 'Dibatalkan') badgeClass = 'badge-cancelled';
 
           return `
             <div class="list-item">
               ${detailTanggalKlaim(item)}
               <div><b>Keterangan:</b> ${item.description || '-'}</div>
               <div style="margin-top:4px;">Status: <span class="status-badge-info ${badgeClass}">${st}</span></div>
+              ${kontrolPembatalan(item)}
             </div>
           `;
         }).join('');
@@ -1778,6 +1825,7 @@
           let badgeClass = 'badge-pending';
           if (st === 'Disetujui') badgeClass = 'badge-approved';
           if (st === 'Ditolak') badgeClass = 'badge-rejected';
+          if (st === 'Dibatalkan') badgeClass = 'badge-cancelled';
 
           return `
             <div class="list-item">
@@ -2179,13 +2227,13 @@
       if (!records.length) approved.forEach(c => records.push({jam:claimTime(c),method:'Klaim disetujui (belum tercatat di presensi)'}));
       const valid = records.filter(a => a.jam);
       return {jam: valid.length === 1 ? valid[0].jam : '', records, blocked: claims.some(a => a.status === 'Pending'),
-        notes: claims.filter(a => a.status !== 'Disetujui').map(a => 'Klaim '+(claimTime(a)||'')+' — '+(a.status||'Status tidak diketahui')),
+        notes: claims.filter(a => !['Disetujui','Dibatalkan'].includes(a.status)).map(a => 'Klaim '+(claimTime(a)||'')+' — '+(a.status||'Status tidak diketahui')),
         ambiguous: records.length > 1 || approved.length > 1 || records.some(a=>!a.jam)};
     }
     function rekapCekLembur(req, masuk, pulang) {
       const text = String(req.shift_choice || '').split('|')[0];
       const ranges = [...text.matchAll(/(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})/g)];
-      if (req.status === 'Ditolak') return [];
+      if (['Ditolak','Dibatalkan'].includes(req.status)) return [];
       if (!ranges.length) return ['Format jam lembur tidak dikenali'];
       if (masuk.ambiguous || pulang.ambiguous) return ['Data presensi ganda atau tidak valid'];
       const i = rekapMenit(masuk.jam), o = rekapMenit(pulang.jam);
@@ -2227,7 +2275,7 @@
           const complete=!!(masuk.jam && pulang.jam && !masuk.ambiguous && !pulang.ambiguous);
           const leave=rr.some(a=>['cuti','izin'].includes(a.type)&&a.status==='Disetujui');
           const lemburRows=rr.filter(a=>a.type==='lembur');
-          const overtime=[...lemburRows.filter(a=>a.status!=='Disetujui'),...lemburRows.filter(a=>a.status==='Disetujui').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||String(b.id).localeCompare(String(a.id))).slice(0,1)].map(a=>({req:a,issues:date>today?[]:rekapCekLembur(a,masuk,pulang)}));
+          const overtime=[...lemburRows.filter(a=>!['Disetujui','Dibatalkan'].includes(a.status)),...lemburRows.filter(a=>a.status==='Disetujui').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||String(b.id).localeCompare(String(a.id))).slice(0,1)].map(a=>({req:a,issues:date>today?[]:rekapCekLembur(a,masuk,pulang)}));
           const warning=overtime.some(a=>a.issues.length);
           const partial=!!(masuk.records.length || pulang.records.length || masuk.notes.length || pulang.notes.length);
           return {date,masuk,pulang,complete,leave,overtime,warning,partial,future:date>today,today:date===today};
