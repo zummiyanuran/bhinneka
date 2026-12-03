@@ -44,14 +44,14 @@ create trigger talento_guard_cancellation before update on public.requests for e
 revoke all on public.requests from anon;
 revoke truncate, trigger on public.requests from authenticated;
 create or replace function public.talento_guard_cancel_insert()
-returns trigger language plpgsql set search_path = '' as $
+returns trigger language plpgsql set search_path = '' as $$
 begin
   if new.status='Dibatalkan' or new.cancelled_at is not null or new.cancelled_by is not null or new.cancellation_reason is not null then
     raise exception 'Pembatalan hanya melalui pengajuan yang sudah tercatat';
   end if;
   return new;
 end;
-$
+$$;
 drop trigger if exists talento_guard_cancel_insert on public.requests;
 create trigger talento_guard_cancel_insert before insert on public.requests for each row execute function public.talento_guard_cancel_insert();
 commit;
