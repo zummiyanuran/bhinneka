@@ -556,7 +556,7 @@
 
     const OFFICE_LAT = -6.1964;
     const OFFICE_LNG = 106.8355;
-    const MAX_RADIUS_KM = 1.5; 
+    const MAX_RADIUS_KM = 0.2; // Radius presensi otomatis 200 meter; verifikasi titik kantor sebelum produksi. 
 
     const ROLE_LABELS = {
       'koordinator': 'Koordinator',
@@ -906,10 +906,71 @@
       } finally { keys.forEach(k => klaimDalamProses.delete(k)); }
     }
 
+    // Mengambil beberapa pembacaan lokasi dan memilih titik dengan estimasi akurasi terbaik.
+    // Geolocation accuracy adalah estimasi radius ketidakpastian dalam meter, bukan jaminan.
+    function ambilLokasiAkurat() {
+      return new Promise((resolve, reject) => {
+        const samples = [];
+        let watchId = null;
+        let timerId = null;
+        let selesai = false;
+
+        const bersihkan = () => {
+          if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+          if (timerId !== null) clearTimeout(timerId);
+        };
+
+        const pilihHasil = () => samples.reduce((best, item) =>
+          !best || item.coords.accuracy < best.coords.accuracy ? item : best, null);
+
+        const akhiri = (error = null) => {
+          if (selesai) return;
+          selesai = true;
+          bersihkan();
+          const terbaik = pilihHasil();
+          if (terbaik && Number.isFinite(terbaik.coords.accuracy) && terbaik.coords.accuracy <= 50) {
+            resolve(terbaik);
+          } else {
+            reject(error || new Error(
+              'Akurasi GPS masih rendah' +
+              (terbaik ? ' (±' + Math.round(terbaik.coords.accuracy) + ' meter).' : '.') +
+              ' Coba aktifkan lokasi presisi, nyalakan GPS, lalu coba lagi di area terbuka.'
+            ));
+          }
+        };
+
+        try {
+          watchId = navigator.geolocation.watchPosition((pos) => {
+            const c = pos.coords;
+            if (!Number.isFinite(c.latitude) || !Number.isFinite(c.longitude) ||
+                !Number.isFinite(c.accuracy) || c.accuracy <= 0) return;
+
+            samples.push(pos);
+            // Tunggu tiga pembacaan agar tidak langsung memakai fix pertama yang mungkin belum stabil.
+            if (samples.length >= 3) akhiri();
+          }, (err) => {
+            akhiri(new Error('GPS gagal: ' + (err.message || 'Lokasi tidak dapat diperoleh.')));
+          }, {
+            enableHighAccuracy: true,
+            timeout: 20000,
+            maximumAge: 0
+          });
+
+          // Jika perangkat hanya memberi sedikit pembacaan, gunakan yang terbaik setelah batas waktu.
+          timerId = setTimeout(() => akhiri(), 20000);
+        } catch (err) {
+          akhiri(new Error('Tidak dapat memulai GPS: ' + (err.message || 'Kesalahan perangkat.')));
+        }
+      });
+    }
+
     let presensiSedangBerjalan = false;
-    function catatPresensi(tipeAbsen) {
+    async function catatPresensi(tipeAbsen) {
       const statusDiv = document.getElementById('status');
-      if (!navigator.geolocation) return statusDiv.innerHTML = "<span style='color:red'>GPS tidak didukung.</span>";
+      if (!navigator.geolocation) {
+        statusDiv.innerHTML = "<span style='color:red'>GPS tidak didukung oleh perangkat atau browser ini.</span>";
+        return;
+      }
 
       if (presensiSedangBerjalan) return;
       presensiSedangBerjalan = true;
@@ -917,40 +978,49 @@
       const previous = buttons.map(b => b.disabled);
       buttons.forEach(b => b.disabled = true);
       const selesai = () => { presensiSedangBerjalan = false; buttons.forEach((b,i) => b.disabled = previous[i]); };
-      statusDiv.innerText = `Mengambil lokasi Absen ${tipeAbsen}...`;
-      navigator.geolocation.getCurrentPosition(async (pos) => {
-        try {
+      statusDiv.innerText = `Mengunci lokasi GPS untuk presensi ${tipeAbsen}. Mohon tunggu...`;
+
+      try {
+        const pos = await ambilLokasiAkurat();
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
-        const jamSekarang = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()); 
+        const akurasiMeter = Math.ceil(pos.coords.accuracy);
+        const jamSekarang = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
         const tglHariIni = tanggalWIB(new Date());
 
         const jarakKm = hitungJarak(lat, lng, OFFICE_LAT, OFFICE_LNG);
         const jarakMeter = Math.round(jarakKm * 1000);
+        const radiusMeter = MAX_RADIUS_KM * 1000;
+        // Untuk presensi otomatis, seluruh estimasi radius ketidakpastian harus berada di dalam area.
+        const lokasiMemenuhiRadius = jarakMeter + akurasiMeter <= radiusMeter;
 
-        let alamatTeks = `Lokasi GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+        let alamatTeks = `Lokasi GPS (${lat.toFixed(6)}, ${lng.toFixed(6)})`;
         try {
           const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`, {signal: AbortSignal.timeout(3000)});
-          const geoData = await res.json();
-          if(geoData.display_name) alamatTeks = geoData.display_name;
+          if (res.ok) {
+            const geoData = await res.json();
+            if (geoData.display_name) alamatTeks = geoData.display_name;
+          }
         } catch (e) { console.log("Geocoding Error:", e); }
 
+        const infoLokasi = `Jarak ${jarakMeter}m dari titik kantor; akurasi GPS ±${akurasiMeter}m.`;
         const [existingAttendance, existingClaims] = await Promise.all([
           supabaseClient.from('attendances').select('id').eq('user_id',currentUser.id).eq('tipe',tipeAbsen).gte('created_at',tglHariIni+'T00:00:00+07:00').lt('created_at',new Date(Date.parse(tglHariIni+'T00:00:00+07:00')+86400000).toISOString()).limit(1),
           supabaseClient.from('requests').select('status,shift_choice').eq('user_id',currentUser.id).eq('date',tglHariIni).eq('type','claim_absen').in('status',['Pending','Disetujui'])
         ]);
         if (existingAttendance.error || existingClaims.error) throw new Error('Status presensi belum dapat diperiksa. Silakan coba lagi.');
-        const sameClaims = (existingClaims.data || []).filter(r => String(r.shift_choice || '').trim().split(/\s+/)[0].toLowerCase() === tipeAbsen.toLowerCase());
+        const sameClaims = (existingClaims.data || []).filter(r => String(r.shift_choice || '').trim().split(/\\s+/)[0].toLowerCase() === tipeAbsen.toLowerCase());
         if (existingAttendance.data?.length || sameClaims.some(r => r.status === 'Disetujui') || sameClaims.some(r => r.status === 'Pending')) {
           statusDiv.textContent = existingAttendance.data?.length || sameClaims.some(r => r.status === 'Disetujui') ? 'Presensi '+tipeAbsen+' hari ini sudah tercatat atau disetujui.' : 'Klaim '+tipeAbsen+' sedang menunggu persetujuan atasan.';
           await muatUserRequests();
           return;
         }
-        if (jarakKm > MAX_RADIUS_KM) {
-          statusDiv.innerHTML = `<span style='color:orange'><b>Posisi Anda (${jarakMeter}m) di luar radius kantor.</b><br>Mencatat lokasi & mengajukan klaim presensi...</span>`;
-          
+
+        if (!lokasiMemenuhiRadius) {
+          statusDiv.innerHTML = `<span style='color:orange'><b>Lokasi belum memenuhi syarat presensi otomatis.</b><br>${infoLokasi} Radius otomatis: ${radiusMeter}m. Lokasi dicatat untuk pengajuan klaim kepada atasan.</span>`;
+
           const shiftChoiceText = `${tipeAbsen} (${jamSekarang})`;
-          const descClaim = `[Luar Radius ${jarakMeter}m] Absen ${tipeAbsen} pada ${jamSekarang} WIB. Lokasi: ${alamatTeks}`;
+          const descClaim = `[Perlu Verifikasi Lokasi] Absen ${tipeAbsen} pada ${jamSekarang} WIB. ${infoLokasi} Lokasi: ${alamatTeks}`;
 
           const { error: claimErr } = await simpanKlaimUnik([{
             user_id: currentUser.id,
@@ -963,7 +1033,7 @@
 
           if (claimErr) { await muatUserRequests(); statusDiv.textContent = claimErr.message; }
           else {
-            statusDiv.innerHTML = `<span style='color:green'><b>Lokasi Dicatat! Pengajuan Klaim Presensi telah dikirim ke Atasan.</b><br>📍 ${alamatTeks}</span>`;
+            statusDiv.innerHTML = `<span style='color:green'><b>Lokasi berhasil dicatat. Pengajuan klaim presensi telah dikirim ke atasan.</b><br>${infoLokasi}<br>📍 ${alamatTeks}</span>`;
             await muatUserRequests();
             await muatRiwayatClaim();
             await muatRiwayat();
@@ -973,12 +1043,12 @@
 
         const { error } = await supabaseClient
           .from('attendances')
-          .insert([{ 
-            user_id: currentUser.id, 
-            jam_masuk: jamSekarang, 
-            latitude: lat, 
-            longitude: lng, 
-            alamat: alamatTeks, 
+          .insert([{
+            user_id: currentUser.id,
+            jam_masuk: jamSekarang,
+            latitude: lat,
+            longitude: lng,
+            alamat: alamatTeks + ' (' + infoLokasi + ')',
             tipe: tipeAbsen,
             status: 'Hadir',
             created_at: new Date().toISOString()
@@ -986,14 +1056,17 @@
 
         if (error) statusDiv.innerHTML = `<span style='color:red'>${error.message}</span>`;
         else {
-          statusDiv.innerHTML = `<span style='color:green'><b>Absen ${tipeAbsen} Berhasil! (${jarakMeter}m dari kantor)</b><br>📍 ${alamatTeks}</span>`;
+          statusDiv.innerHTML = `<span style='color:green'><b>Presensi ${tipeAbsen} berhasil!</b><br>${infoLokasi}<br>📍 ${alamatTeks}</span>`;
           await muatUserRequests();
           await muatRiwayat();
           await muatJadwalShift();
         }
-        } catch (err) { statusDiv.textContent = 'Presensi gagal: ' + (err.message || 'Kesalahan jaringan'); }
-        finally { selesai(); try { await muatRiwayat(); } catch(e) { console.error(e); } }
-      }, (err) => { selesai(); statusDiv.textContent = 'GPS gagal: ' + err.message; }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+      } catch (err) {
+        statusDiv.innerHTML = `<span style='color:red'>${err.message || 'Presensi gagal mengambil lokasi.'}</span>`;
+      } finally {
+        selesai();
+        try { await muatRiwayat(); } catch(e) { console.error(e); }
+      }
     }
 
     async function muatRiwayat() {
