@@ -741,9 +741,12 @@
       const skrg = new Date();
       const yyyy = skrg.getFullYear();
       const mm = String(skrg.getMonth() + 1).padStart(2, '0');
-      document.getElementById('monthPicker').value = `${yyyy}-${mm}`;
-      document.getElementById('adminFilterBulan').value = `${yyyy}-${mm}`;
-      document.getElementById('adminShiftMonth').value = `${yyyy}-${mm}`;
+      const bulanIni = yyyy + '-' + mm;
+      // Filter shift dan kehadiran kini memakai satu kontrol bulan pada halaman admin.
+      ['monthPicker', 'adminFilterBulan', 'adminAttendanceMonth'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = bulanIni;
+      });
     }
 
     function toggleTimeInputs() {
