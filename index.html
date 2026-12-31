@@ -141,10 +141,11 @@
         <button type="button" id="modeAdminBtn" onclick="setSuperAdminMode('admin')">Mode Super Admin</button>
       </div>
       <div id="adminWorkspaceNav" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+        <button type="button" onclick="switchAdminPage('dashboard')">Dashboard & Manajemen</button>
+        <button type="button" onclick="switchAdminPage('approvals')">Persetujuan</button>
         <button type="button" onclick="switchAdminPage('overtime')">Pengajuan Lembur</button>
         <button type="button" onclick="switchAdminPage('attendance')">Kehadiran</button>
         <button type="button" onclick="switchAdminPage('leave')">Cuti</button>
-        <button type="button" onclick="switchAdminPage('management')">Manajemen & Pengaturan</button>
       </div>
       <!-- TAB NAVIGASI -->
       <div class="nav-tabs">
@@ -956,17 +957,25 @@
       document.getElementById('adminWorkspaceNav').classList.toggle('hidden', superAdminMode !== 'admin');
       const personalIds=['tabAbsen','tabRekapSaya','tabShift','tabAjukanPresensi','tabCuti','tabLembur','tabTukarShift','tabApprove','tabRekan','tabProfil'];
       personalIds.forEach(id=>document.getElementById(id)?.classList.toggle('hidden',superAdminMode==='admin'));
-      ['adminPageOvertime','adminPageAttendance','adminPageLeave','tabAdmin'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
-      if(superAdminMode==='user') switchTab('absen'); else switchAdminPage('overtime');
+      ['adminPageOvertime','adminPageAttendance','adminPageLeave','tabAdmin','tabApprove'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
+      if(superAdminMode==='user') switchTab('absen'); else switchAdminPage('dashboard');
       document.getElementById('modeUserBtn').classList.toggle('active',superAdminMode==='user');
       document.getElementById('modeAdminBtn').classList.toggle('active',superAdminMode==='admin');
     }
     function switchAdminPage(page) {
       if(userProfile?.role!=='superadmin'||superAdminMode!=='admin') return;
       ['overtime','attendance','leave'].forEach(k=>document.getElementById('adminPage'+k[0].toUpperCase()+k.slice(1)).classList.toggle('hidden',k!==page));
-      document.getElementById('tabAdmin').classList.toggle('hidden',page!=='management');
-      if(page==='management'){muatMenuSuperAdmin();muatRekapPresensiSuperAdmin();muatJadwalShiftSuperAdmin();}
-      else loadAdminWorkspace(page);
+      document.getElementById('tabAdmin').classList.toggle('hidden',page!=='dashboard');
+      document.getElementById('tabApprove').classList.toggle('hidden',page!=='approvals');
+      if(page==='dashboard') {
+        muatMenuSuperAdmin();
+        muatRekapPresensiSuperAdmin();
+        muatJadwalShiftSuperAdmin();
+      } else if(page==='approvals') {
+        muatDaftarPersetujuan();
+      } else {
+        loadAdminWorkspace(page);
+      }
     }
     async function loadAdminWorkspace(kind) {
       if(userProfile?.role!=='superadmin') return;
