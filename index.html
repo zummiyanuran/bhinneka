@@ -55,6 +55,8 @@
     .admin-record-meta { color:#6b5c76; font-size:12px; line-height:1.5; }
     .admin-record-detail { margin-top:8px; padding-top:8px; border-top:1px solid #f0eaf3; color:#65596d; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
     .admin-status { display:inline-flex; padding:4px 9px; border-radius:999px; background:#eee7f3; color:#54376d; font-size:11px; font-weight:700; }
+    .admin-actions { display:flex; gap:8px; margin-top:11px; padding-top:9px; border-top:1px solid #f0eaf3; }
+    .admin-actions button { width:auto; min-width:86px; margin:0; padding:7px 12px; border-radius:8px; font-size:12px; }
     @media (max-width:600px) { #adminWorkspaceNav { grid-template-columns:1fr 1fr; } .admin-toolbar { grid-template-columns:1fr; } .admin-toolbar button { width:100%; } }
     #status { margin-top: 12px; font-size: 12px; word-break: break-word; }
     .profile-img { width: 75px; height: 75px; border-radius: 50%; object-fit: cover; border: 2px solid #60358b; display: block; margin: 0 auto 10px; background-color: #e2e8f0; }
@@ -1042,7 +1044,8 @@
       const rows=adminWorkspaceCache.requests.filter(r=>(st==='ALL'||r.status===st)&&JSON.stringify(byId[r.user_id]||{}).toLowerCase().includes(q));
       document.getElementById(leave?'adminLeaveList':'adminOvertimeList').innerHTML=rows.map(r=>{
         const p=byId[r.user_id]||{}, name=p.nama_lengkap||p.full_name||p.email||'Pegawai tidak ditemukan';
-        return '<article class="admin-record"><div class="admin-record-head"><div><div class="admin-record-name">'+esc(name)+'</div><div class="admin-record-meta">'+esc(p.job_position||'Posisi belum diisi')+' · '+esc(p.unit_kerja||'-')+'</div></div><span class="admin-status">'+esc(r.status||'-')+'</span></div><div class="admin-record-meta">'+esc(leave?'Jenis cuti: ':'Jenis lembur: ')+esc(r.shift_choice||r.type||'-')+'</div><div class="admin-record-meta">'+esc(r.date||'-')+(r.end_date?' s.d. '+esc(r.end_date):'')+(leave?' · '+esc(r.leave_days??'-')+' hari kerja':'')+'</div>'+(r.description?'<div class="admin-record-detail">'+esc(r.description)+'</div>':'')+'</article>';
+        const actionButtons=r.status==='Pending'?'<div class="admin-actions"><button class="btn-approve" onclick="updateStatusIzin(\''+esc(r.id)+'\',\'Disetujui\')">Setujui</button><button class="btn-reject" onclick="updateStatusIzin(\''+esc(r.id)+'\',\'Ditolak\')">Tolak</button></div>':'';
+        return '<article class="admin-record"><div class="admin-record-head"><div><div class="admin-record-name">'+esc(name)+'</div><div class="admin-record-meta">'+esc(p.job_position||'Posisi belum diisi')+' · '+esc(p.unit_kerja||'-')+'</div></div><span class="admin-status">'+esc(r.status||'-')+'</span></div><div class="admin-record-meta">'+esc(leave?'Jenis cuti: ':'Jenis lembur: ')+esc(r.shift_choice||r.type||'-')+'</div><div class="admin-record-meta">'+esc(r.date||'-')+(r.end_date?' s.d. '+esc(r.end_date):'')+(leave?' · '+esc(r.leave_days??'-')+' hari kerja':'')+'</div>'+(r.description?'<div class="admin-record-detail">'+esc(r.description)+'</div>':'')+actionButtons+'</article>';
       }).join('')||'<div class="admin-record">Tidak ada pengajuan untuk filter ini.</div>';
     }
     function switchTab(tabName) {
@@ -2179,19 +2182,23 @@
       const statusDiv = document.getElementById('status');
       if (!currentUser?.id || !['Disetujui','Ditolak'].includes(statusBaru) || approvalDalamProses.has(id)) return;
       approvalDalamProses.add(id);
-      const buttons = [...document.querySelectorAll('#approvalList button')].filter(b => (b.getAttribute('onclick') || '').includes(id));
+      const buttons = [...document.querySelectorAll('button')].filter(b => (b.getAttribute('onclick') || '').includes(id) && (b.getAttribute('onclick') || '').includes('updateStatusIzin'));
       buttons.forEach(b => b.disabled = true);
       const notice = document.createElement('div');
       notice.setAttribute('role','status');
       notice.textContent = 'Memproses status...';
-      document.getElementById('approvalList').before(notice);
+      const noticeHost = document.getElementById('status') || document.getElementById('approvalList');
+      if (noticeHost) noticeHost.before(notice);
       try {
         const {data,error} = await supabaseClient.rpc('talento_decide_request', {p_id:id,p_status:statusBaru});
         if (error) throw error;
         if (data !== statusBaru) throw new Error('Status belum terkonfirmasi.');
         notice.textContent = statusDiv.textContent = 'Status berhasil diubah menjadi ' + statusBaru;
         await Promise.all([muatProfil(),muatDaftarPersetujuan(),segarkanDataShift()]);
-        if (userProfile?.role === 'superadmin') await muatJadwalShiftSuperAdmin();
+        if (userProfile?.role === 'superadmin') {
+          await muatJadwalShiftSuperAdmin();
+          if (typeof adminWorkspacePage !== 'undefined' && ['leave','overtime'].includes(adminWorkspacePage)) await loadAdminWorkspace(adminWorkspacePage);
+        }
       } catch(err) {
         notice.textContent = statusDiv.textContent = 'Periksa kembali status pengajuan: ' + (err.message || err);
       } finally {
