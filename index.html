@@ -2001,7 +2001,7 @@
         const rows = [];
         for (let offset = 0; ; offset += 500) {
           const { data, error } = await supabaseClient.from('profiles')
-            .select('id,nama_lengkap,full_name,email,phone_number,role,unit_kerja,supervisor_id,tanggal_bergabung,tanggal_berakhir,saldo_cuti_tahunan,saldo_cuti_kompensasi')
+            .select('id,nama_lengkap,full_name,email,phone_number,role,job_position,job_level,unit_kerja,supervisor_id,tanggal_bergabung,tanggal_berakhir,saldo_cuti_tahunan,saldo_cuti_kompensasi')
             .order('id').range(offset, offset + 499);
           if (error) throw error;
           rows.push(...(data || []));
@@ -2015,7 +2015,8 @@
           'Nama Lengkap': String(p.nama_lengkap || p.full_name || ''),
           'Alamat Email': String(p.email || ''),
           'Nomor Telepon / WA': String(p.phone_number || ''),
-          'Jabatan / Tingkatan': formatRoleLabel(p.role),
+          'Job Position': String(p.job_position || ''),
+          'Job Level': String(p.job_level || ''),
           'Unit Kerja / Divisi': String(p.unit_kerja || ''),
           'Atasan Langsung': names.get(p.supervisor_id) || '',
           'Tanggal Bergabung': String(p.tanggal_bergabung || ''),
@@ -2077,7 +2078,7 @@
               <b>${namaUser}</b>
               
               <div style="margin-top:4px;">
-                <label style="font-size:10px; display:block;">Jabatan / Tingkatan:</label>
+                <label style="font-size:10px; display:block;">Role Akses Sistem:</label>
                 <select id="role_${u.id}" style="padding:2px; font-size:10px; width:100%;">
                   <option value="koordinator" ${u.role==='koordinator'?'selected':''}>Koordinator</option>
                   <option value="asisten_koordinator" ${u.role==='asisten_koordinator'?'selected':''}>Asisten Koordinator</option>
@@ -3085,7 +3086,8 @@
       if (data && data.length > 0) {
         list.innerHTML = data.map(r => {
           const namaRekan = r.nama_lengkap || r.full_name || 'Pegawai';
-          const roleRekan = formatRoleLabel(r.role);
+          const roleRekan = r.job_position || formatRoleLabel(r.role);
+          const levelRekan = r.job_level || '';
           const unitRekan = r.unit_kerja || 'Umum';
           const emailRekan = r.email || '-';
           const phoneRekan = r.phone_number || '-';
@@ -3097,7 +3099,7 @@
             <div class="list-item" style="display:flex; align-items:center; gap:10px;">
               <img src="${avatarRekan}" style="width:40px; height:40px; border-radius:50%; object-fit:cover;">
               <div style="min-width:0;">
-                <b>${namaRekan}</b> <small style="color:#60358b;">(${roleRekan})</small><br>
+                <b>${namaRekan}</b> <small style="color:#60358b;">(${roleRekan}${levelRekan ? ' | ' + levelRekan : ''})</small><br>
                 <small style="color:#475569;">✉️ Email: ${emailRekan}</small><br>
                 <small style="color:#475569;">📞 WA/Telp: ${phoneRekan}</small><br>
                 <small style="color:#64748b;">🏢 Unit: ${unitRekan}</small>
