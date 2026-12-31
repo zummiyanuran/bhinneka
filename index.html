@@ -180,6 +180,7 @@
         <button type="button" data-admin-page="overtime" onclick="switchAdminPage('overtime')">Pengajuan Lembur</button>
         <button type="button" data-admin-page="attendance" onclick="switchAdminPage('attendance')">Kehadiran</button>
         <button type="button" data-admin-page="leave" onclick="switchAdminPage('leave')">Cuti</button>
+        <button type="button" data-admin-page="employees" onclick="switchAdminPage('employees')">Direktori Pegawai</button>
       </nav>
       <!-- TAB NAVIGASI -->
       <div class="nav-tabs">
@@ -468,7 +469,8 @@
         <div id="adminLeaveList" class="admin-record-list"></div>
       </section>
       <!-- TAB KHUSUS SUPER ADMIN -->
-      <div id="tabAdmin" class="hidden">
+      <section id="adminPageEmployees" class="admin-page hidden">
+      <div id="tabAdmin">
         <h4 style="margin-bottom:8px;">Manajemen Akun Baru</h4>
         <div style="background:#f8fafc; padding:10px; border-radius:8px; text-align:left; margin-bottom:12px;">
           <input type="text" id="adminNewName" placeholder="Nama Lengkap">
@@ -555,6 +557,7 @@
         
         <div id="adminUserList" style="max-height:250px; overflow-y:auto;"></div>
       </div>
+      </section>
 
       <!-- TAB 7: DIREKTORI REKAN -->
       <div id="tabRekan" class="hidden">
@@ -999,18 +1002,23 @@
     }
     function switchAdminPage(page) {
       if(userProfile?.role!=='superadmin'||superAdminMode!=='admin') return;
-      ['overtime','attendance','leave'].forEach(k=>document.getElementById('adminPage'+k[0].toUpperCase()+k.slice(1)).classList.toggle('hidden',k!==page));
+      ['overtime','attendance','leave','employees'].forEach(k=>{
+        const el=document.getElementById('adminPage'+k[0].toUpperCase()+k.slice(1));
+        if(el) el.classList.toggle('hidden',k!==page);
+      });
       document.querySelectorAll('#adminWorkspaceNav [data-admin-page]').forEach(btn=>btn.classList.toggle('active',btn.dataset.adminPage===page));
-      document.getElementById('tabAdmin').classList.toggle('hidden',page!=='dashboard');
       document.getElementById('tabApprove').classList.toggle('hidden',page!=='approvals');
-      if(page==='dashboard') {
+      if(page==='employees') {
         muatMenuSuperAdmin();
-        muatRekapPresensiSuperAdmin();
-        refreshAdminAttendanceAndShift();
       } else if(page==='approvals') {
         muatDaftarPersetujuan();
-      } else {
+      } else if(page==='attendance') {
+        refreshAdminAttendanceAndShift();
+        loadAdminWorkspace('attendance');
+      } else if(page==='overtime' || page==='leave') {
         loadAdminWorkspace(page);
+      } else if(page==='dashboard') {
+        muatRekapPresensiSuperAdmin();
       }
     }
     async function loadAdminWorkspace(kind) {
