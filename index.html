@@ -524,6 +524,16 @@
           <div id="adminBulkResult" style="font-size:11px;margin-top:8px;white-space:pre-wrap;"></div>
         </div>
 
+        <h4 style="margin:14px 0 6px;color:#b91c1c;">Hapus Pengguna Massal</h4>
+        <div style="background:#fff7f7;padding:10px;border:1px solid #fecaca;border-radius:8px;text-align:left;margin-bottom:12px;">
+          <small style="display:block;color:#7f1d1d;margin-bottom:6px;">Unggah Excel dengan dua kolom wajib: Full Name dan Email. Sistem hanya akan menghapus akun jika nama dan email sama persis dengan profil BHINNEKA. Akun Super Admin dan akun yang sedang digunakan dilindungi.</small>
+          <input type="file" id="adminBulkDeleteFile" accept=".xlsx,.xls" style="font-size:11px;">
+          <button type="button" class="btn-secondary" id="adminBulkDeletePreviewBtn" onclick="previewBulkDeleteUsers()">Periksa Daftar Penghapusan</button>
+          <div id="adminBulkDeletePreview" style="font-size:11px;margin-top:8px;white-space:pre-wrap;"></div>
+          <button type="button" id="adminBulkDeleteConfirmBtn" class="btn-secondary" style="display:none;background:#b91c1c;color:white;" onclick="executeBulkDeleteUsers()">Hapus Akun yang Cocok</button>
+          <div id="adminBulkDeleteResult" style="font-size:11px;margin-top:8px;white-space:pre-wrap;"></div>
+        </div>
+
         <!-- TAB SUPER ADMIN: KELOLA AKUN -->
         <h4 style="margin-bottom:6px;">Kelola Akun, Saldo Cuti, Offboard & Password</h4>
         
@@ -2984,6 +2994,68 @@
       } catch(err) {
         result.textContent='Import gagal: '+(err.message||err)+'. Pastikan Edge Function bulk-create-users sudah dideploy dan secret SUPABASE_SERVICE_ROLE_KEY sudah diatur.';
       } finally { btn.disabled=false; }
+    }
+
+    let bulkDeleteUserRows = [];
+    let bulkDeleteMatched = [];
+    async function previewBulkDeleteUsers() {
+      const input=document.getElementById('adminBulkDeleteFile');
+      const preview=document.getElementById('adminBulkDeletePreview');
+      const btn=document.getElementById('adminBulkDeleteConfirmBtn');
+      const result=document.getElementById('adminBulkDeleteResult');
+      bulkDeleteUserRows=[]; bulkDeleteMatched=[]; btn.style.display='none'; result.textContent='';
+      if(userProfile?.role!=='superadmin') return preview.textContent='Akses khusus Super Admin.';
+      if(!input.files?.[0]) return preview.textContent='Pilih file Excel terlebih dahulu.';
+      try {
+        const wb=XLSX.read(await input.files[0].arrayBuffer(),{type:'array'});
+        const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+        if(!rows.length) throw new Error('File tidak memiliki baris data.');
+        const get=(r,aliases)=>{const k=Object.keys(r).find(x=>aliases.includes(bulkNormalizeHeader(x)));return k?r[k]:'';};
+        bulkDeleteUserRows=rows.map((r,i)=>({
+          full_name:String(get(r,['fullname','namalengkap','nama'])||'').trim(),
+          email:String(get(r,['email','addressemail'])||'').trim().toLowerCase(),
+          row_number:i+2
+        })).filter(x=>x.full_name||x.email);
+        const seen=new Set(), errors=[];
+        bulkDeleteUserRows.forEach(x=>{
+          if(!x.full_name||!x.email) errors.push('Baris '+x.row_number+': Full Name dan Email wajib diisi.');
+          if(x.email&&seen.has(x.email)) errors.push('Email duplikat: '+x.email);
+          seen.add(x.email);
+        });
+        if(errors.length) return preview.textContent=errors.join('\\n');
+        const {data:{session}}=await supabaseClient.auth.getSession();
+        if(!session?.access_token) throw new Error('Sesi login tidak ditemukan.');
+        const {data,error}=await supabaseClient.functions.invoke('bulk-delete-users',{body:{action:'preview',users:bulkDeleteUserRows},headers:{Authorization:'Bearer '+session.access_token}});
+        if(error) throw error;
+        if(data?.error) throw new Error(data.error);
+        bulkDeleteMatched=data.matched||[];
+        const missing=data.not_found||[];
+        preview.textContent='Data dalam Excel: '+bulkDeleteUserRows.length+'\\nAkun cocok dan dapat dihapus: '+bulkDeleteMatched.length+'\\nTidak cocok / dilindungi: '+missing.length+
+          (missing.length?'\\n\\nTidak cocok:\\n'+missing.map(x=>x.name+' ('+x.email+'): '+x.reason).join('\\n'):'');
+        if(bulkDeleteMatched.length) btn.style.display='block';
+      } catch(err) { preview.textContent='Gagal memeriksa file: '+(err.message||err); }
+    }
+    async function executeBulkDeleteUsers() {
+      if(userProfile?.role!=='superadmin') return alert('Akses khusus Super Admin.');
+      if(!bulkDeleteMatched.length) return alert('Tidak ada akun cocok yang dapat dihapus.');
+      const confirmation='PERHATIAN: Anda akan menghapus permanen '+bulkDeleteMatched.length+' akun BHINNEKA beserta akses login. Data terkait yang memakai relasi penghapusan berantai dapat ikut terhapus. Lanjutkan?';
+      if(!confirm(confirmation)) return;
+      const btn=document.getElementById('adminBulkDeleteConfirmBtn');
+      const result=document.getElementById('adminBulkDeleteResult');
+      btn.disabled=true; result.textContent='Menghapus akun yang sudah diverifikasi...';
+      try {
+        const {data:{session}}=await supabaseClient.auth.getSession();
+        if(!session?.access_token) throw new Error('Sesi login tidak ditemukan.');
+        const {data,error}=await supabaseClient.functions.invoke('bulk-delete-users',{body:{action:'delete',users:bulkDeleteUserRows},headers:{Authorization:'Bearer '+session.access_token}});
+        if(error) throw error;
+        if(data?.error) throw new Error(data.error);
+        const failed=data.failed||[], missing=data.not_found||[];
+        result.textContent='Selesai. Akun dihapus: '+(data.deleted_count||0)+'. Tidak cocok/dilindungi: '+missing.length+'. Gagal: '+failed.length+'.'+
+          (failed.length?'\\n\\nGagal:\\n'+failed.map(x=>x.name+' ('+x.email+'): '+x.error).join('\\n'):'');
+        bulkDeleteMatched=[]; btn.style.display='none';
+        await muatMenuSuperAdmin();
+      } catch(err) { result.textContent='Penghapusan gagal: '+(err.message||err); }
+      finally { btn.disabled=false; }
     }
 
     async function superAdminRegisterUser() {
