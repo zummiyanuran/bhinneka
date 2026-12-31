@@ -1647,9 +1647,12 @@
         } else {
           document.getElementById('userAvatar').src = `https://ui-avatars.com/api/?name=${encodeURIComponent(nama)}&background=60358b&color=fff`;
         }
-        document.getElementById('editFullName').value = nama;
-        document.getElementById('editEmail').value = currentUser.email;
-        document.getElementById('editPhoneNumber').value = phone;
+        const editFullNameEl = document.getElementById('editFullName');
+        if (editFullNameEl) editFullNameEl.value = nama;
+        const editEmailEl = document.getElementById('editEmail');
+        if (editEmailEl) editEmailEl.value = currentUser.email || '';
+        const editPhoneEl = document.getElementById('editPhoneNumber');
+        if (editPhoneEl) editPhoneEl.value = phone;
       }
     }
 
