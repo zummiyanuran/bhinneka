@@ -2927,6 +2927,7 @@
           full_name:String(get(r,['fullname','namalengkap'])||'').trim(),
           unit_kerja:String(get(r,['organization','unitkerja','unitkerjadivisi'])||'').trim(),
           job_position:String(get(r,['jobposition','jabatan'])||'').trim(),
+          job_level:String(get(r,['joblevel','leveljabatan'])||'').trim(),
           tanggal_bergabung:bulkDate(get(r,['joindate','tanggalbergabung'])),
           email:String(get(r,['email','addressemail'])||'').trim().toLowerCase(),
           approval_line:String(get(r,['approvalline','atasanlangsung','approval'])||'').trim(),
@@ -2944,7 +2945,7 @@
           return;
         }
         const noApproval=bulkUserRows.filter(x=>!x.approval_line).length;
-        preview.innerHTML='<b>'+bulkUserRows.length+' data siap diproses.</b><br>Job Level diabaikan. Approval Line akan dicocokkan otomatis berdasarkan nama dan disimpan ke profil pengguna.'+(noApproval?'<br><span style="color:#b45309">'+noApproval+' baris tidak memiliki Approval Line.</span>':'');
+        preview.innerHTML='<b>'+bulkUserRows.length+' data siap diproses.</b><br>Job Level akan disimpan terpisah dari role akses sistem. Approval Line dicocokkan otomatis berdasarkan nama.'+(noApproval?'<br><span style="color:#b45309">'+noApproval+' baris tidak memiliki Approval Line.</span>':'');
         btn.style.display='block';
       } catch(err) { preview.textContent='Gagal membaca file: '+(err.message||err); }
     }
