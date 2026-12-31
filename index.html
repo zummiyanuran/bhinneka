@@ -376,8 +376,7 @@
               <option value="teknis">Tenaga Pendukung Teknis (Setara Asisten Koordinator)</option>
               <option value="administrasi">Tenaga Pendukung Administrasi (Setara Staf Divisi/Bidang)</option>
               <option value="magang">Pemagang</option>
-              <option value="supervisor">Supervisor</option>
-              <option value="superadmin">Super Admin</option>
+                            <option value="superadmin">Super Admin</option>
             </select>
           </div>
         </div>
@@ -489,6 +488,17 @@
             <option value="superadmin">Super Admin</option>
           </select>
 
+          <label style="font-size:11px;">Job Level:</label>
+          <select id="adminNewJobLevel">
+            <option value="">-- Pilih Job Level --</option>
+            <option value="Sekretaris Jenderal">Sekretaris Jenderal</option>
+            <option value="Koordinator">Koordinator</option>
+            <option value="Asisten Koordinator">Asisten Koordinator</option>
+            <option value="Staf Bidang/Divisi">Staf Bidang/Divisi</option>
+            <option value="Staf Operasional">Staf Operasional</option>
+            <option value="Tenaga Pendukung">Tenaga Pendukung</option>
+          </select>
+
           <label style="font-size:11px;">Unit Kerja / Divisi:</label>
           <input type="text" id="adminNewUnit" placeholder="Contoh: Divisi IT, Humas, Pemantauan, dll">
 
@@ -502,7 +512,7 @@
 
         <h4 style="margin:14px 0 6px;">Upload Pengguna Massal</h4>
         <div style="background:#f8fafc;padding:10px;border:1px solid #e2e8f0;border-radius:8px;text-align:left;margin-bottom:12px;">
-          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel sesuai format data kepegawaian. Kolom yang digunakan: Employee ID, Full Name, Organization, Job Position, Join Date, Email, dan Approval Line. Job Level tidak diperlukan. Password awal semua akun: <b>123456</b>.</small>
+          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel sesuai format data kepegawaian. Kolom yang digunakan: Employee ID, Full Name, Organization, Job Position, Job Level, Join Date, Email, dan Approval Line. Password awal semua akun: <b>123456</b>.</small>
           <input type="file" id="adminBulkUserFile" accept=".xlsx,.xls" style="font-size:11px;">
           <button type="button" class="btn-purple" id="adminBulkPreviewBtn" onclick="previewBulkUsers()">Periksa File dan Tampilkan Ringkasan</button>
           <div id="adminBulkPreview" style="font-size:11px;margin-top:8px;"></div>
@@ -2732,7 +2742,7 @@
       const holidayCodes = ['dayoff','day off','national holiday','special holiday'];
       const layers = [
         ['Sekretaris Jenderal','Koordinator','Asisten Koordinator','Staf Bidang/Divisi','Staf Divisi/Bidang','Sekretaris Pimpinan','Sekretaris Komisioner dan Sekjen','Sekretaris Komisioner'],
-        ['Petugas Keamanan','Petugas Kebersihan','Pengemudi','Resepsionis','Petugas Fotocopy','Kurir'],
+        ['Staf Operasional','Petugas Keamanan','Petugas Kebersihan','Pengemudi','Resepsionis','Petugas Fotocopy','Kurir'],
         ['Tenaga Ahli','Tenaga Pendukung Teknis','Tenaga Pendukung Administrasi']
       ];
       const layerOf = name => {
@@ -2996,6 +3006,7 @@
     options: {
       data: {
         full_name: name,
+        job_level: document.getElementById('adminNewJobLevel').value || null,
         phone_number: phone,
         role: role,
         unit_kerja: unit,
@@ -3015,6 +3026,7 @@
   document.getElementById('adminNewName').value = '';
   document.getElementById('adminNewEmail').value = '';
   document.getElementById('adminNewPhone').value = '';
+  document.getElementById('adminNewJobLevel').value = '';
   document.getElementById('adminNewPassword').value = '';
   document.getElementById('adminNewUnit').value = '';
   
