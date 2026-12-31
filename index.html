@@ -1341,10 +1341,11 @@
             </div>
           `;
         } else {
+          const isApprovedDayOff = /^Day\s*Off/i.test(reqShiftHariIni?.shift_choice || '') && reqShiftHariIni.status === 'Disetujui';
           html += `
-            <div class="shift-card">
-              <b>${opsiTgl}</b>: <span style="color:#16a34a; font-weight:bold;">${shiftWaktuText}</span>
-              <small style="display:block; color:#15803d;">Shift Reguler</small>
+            <div class="shift-card ${isApprovedDayOff ? 'shift-off' : ''}">
+              <b>${opsiTgl}</b>: <span style="color:${isApprovedDayOff ? '#dc2626' : '#16a34a'}; font-weight:bold;">${shiftWaktuText}</span>
+              <small style="display:block; color:${isApprovedDayOff ? '#991b1b' : '#15803d'};">${isApprovedDayOff ? 'Day Off berdasarkan persetujuan' : 'Shift Reguler'}</small>
               ${statusKeterangan}
               ${detailAbsenHtml}
             </div>
