@@ -3172,8 +3172,7 @@
       if (data && data.length > 0) {
         list.innerHTML = data.map(r => {
           const namaRekan = r.nama_lengkap || r.full_name || 'Pegawai';
-          const roleRekan = r.job_position || formatRoleLabel(r.role);
-          const levelRekan = r.job_level || '';
+          const posisiRekan = String(r.job_position || '').trim() || 'Posisi belum diisi';
           const unitRekan = r.unit_kerja || 'Umum';
           const emailRekan = r.email || '-';
           const phoneRekan = r.phone_number || '-';
@@ -3185,7 +3184,7 @@
             <div class="list-item" style="display:flex; align-items:center; gap:10px;">
               <img src="${avatarRekan}" style="width:40px; height:40px; border-radius:50%; object-fit:cover;">
               <div style="min-width:0;">
-                <b>${namaRekan}</b> <small style="color:#60358b;">(${roleRekan}${levelRekan ? ' | ' + levelRekan : ''})</small><br>
+                <b>${namaRekan}</b> <small style="color:#60358b;">(${posisiRekan})</small><br>
                 <small style="color:#475569;">✉️ Email: ${emailRekan}</small><br>
                 <small style="color:#475569;">📞 WA/Telp: ${phoneRekan}</small><br>
                 <small style="color:#64748b;">🏢 Unit: ${unitRekan}</small>
