@@ -1786,19 +1786,20 @@
         const waktu = item.cancelled_at ? new Date(item.cancelled_at).toLocaleString('id-ID', {timeZone:'Asia/Jakarta'}) + ' WIB' : '-';
         return '<small style="display:block;color:#64748b;">Dibatalkan: ' + escapeCancellationText(waktu) + (item.cancellation_reason ? ' · ' + escapeCancellationText(item.cancellation_reason) : '') + '</small>';
       }
-      if (item.status !== 'Pending' || item.user_id !== currentUser?.id || !/^[0-9a-f-]{36}$/i.test(String(item.id))) return '';
+      if (!['Pending','Disetujui'].includes(item.status) || item.user_id !== currentUser?.id || !['cuti','izin','lembur'].includes(item.type) || !/^[0-9a-f-]{36}$/i.test(String(item.id))) return '';
       return `<button type="button" class="btn-cancel-request" onclick="batalkanPengajuan('${item.id}', this)">Batalkan Pengajuan</button>`;
     }
     async function batalkanPengajuan(id, button) {
       if (!currentUser?.id || pembatalanDalamProses.has(id)) return;
-      if (!confirm('Batalkan pengajuan ini? Pengajuan tidak akan diproses lebih lanjut.')) return;
-      const alasan = prompt('Alasan pembatalan (opsional, maksimal 500 karakter):', '');
+      const alasan = prompt('Alasan pembatalan wajib diisi (maksimal 500 karakter):', '');
       if (alasan === null) return;
+      if (!alasan.trim()) return alert('Alasan pembatalan wajib diisi.');
       if (alasan.length > 500) return alert('Alasan maksimal 500 karakter.');
+      if (!confirm('Batalkan pengajuan cuti/lembur ini? Jika sudah disetujui, saldo terkait akan disesuaikan.')) return;
       pembatalanDalamProses.add(id);
       button.disabled = true;
       try {
-        const {data,error} = await supabaseClient.rpc('talento_cancel_request', {p_id:id,p_reason:alasan.trim() || null});
+        const {data,error} = await supabaseClient.rpc('talento_admin_cancel_request', {p_id:id,p_reason:alasan.trim()});
         if (error) throw error;
         if (data !== 'Dibatalkan') throw new Error('Status pembatalan belum terkonfirmasi.');
         alert('Pengajuan berhasil dibatalkan.');
@@ -1807,6 +1808,8 @@
       } finally {
         pembatalanDalamProses.delete(id);
         button.disabled = false;
+        await muatRiwayatCuti();
+        await muatRiwayatLembur();
         await segarkanDataShift();
         if (document.getElementById('approvalList') && ['superadmin','admin'].includes(userProfile?.role)) await muatDaftarPersetujuan();
       }
