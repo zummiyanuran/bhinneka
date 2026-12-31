@@ -500,6 +500,16 @@
           <button class="btn-purple" onclick="superAdminRegisterUser()">Buat Akun Baru</button>
         </div>
 
+        <h4 style="margin:14px 0 6px;">Upload Pengguna Massal</h4>
+        <div style="background:#f8fafc;padding:10px;border:1px solid #e2e8f0;border-radius:8px;text-align:left;margin-bottom:12px;">
+          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel sesuai format data kepegawaian. Kolom yang digunakan: Employee ID, Full Name, Organization, Job Position, Join Date, Email, dan Approval Line. Job Level tidak diperlukan. Password awal semua akun: <b>123456</b>.</small>
+          <input type="file" id="adminBulkUserFile" accept=".xlsx,.xls" style="font-size:11px;">
+          <button type="button" class="btn-purple" id="adminBulkPreviewBtn" onclick="previewBulkUsers()">Periksa File dan Tampilkan Ringkasan</button>
+          <div id="adminBulkPreview" style="font-size:11px;margin-top:8px;"></div>
+          <button type="button" id="adminBulkImportBtn" class="btn-secondary" style="display:none;" onclick="importBulkUsers()">Buat Semua Akun dari Excel</button>
+          <div id="adminBulkResult" style="font-size:11px;margin-top:8px;white-space:pre-wrap;"></div>
+        </div>
+
         <!-- TAB SUPER ADMIN: KELOLA AKUN -->
         <h4 style="margin-bottom:6px;">Kelola Akun, Saldo Cuti, Offboard & Password</h4>
         
@@ -2878,7 +2888,89 @@
       } catch(err) {alert('Gagal membuat Excel lembur: '+(err.message||err));}
     }
 
-async function superAdminRegisterUser() {
+    let bulkUserRows = [];
+
+    function bulkNormalizeHeader(value) {
+      return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    }
+    function bulkCell(row, aliases) {
+      const key = Object.keys(row).find(k => aliases.includes(bulkNormalizeHeader(k)));
+      return key ? row[key] : '';
+    }
+    function bulkDate(value) {
+      if (!value) return '';
+      if (value instanceof Date && !isNaN(value)) return value.toISOString().slice(0,10);
+      if (typeof value === 'number' && window.XLSX?.SSF) {
+        const d = XLSX.SSF.parse_date_code(value);
+        if (d) return [d.y,String(d.m).padStart(2,'0'),String(d.d).padStart(2,'0')].join('-');
+      }
+      const s = String(value).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+      return m ? m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0') : s;
+    }
+    async function previewBulkUsers() {
+      const input=document.getElementById('adminBulkUserFile');
+      const preview=document.getElementById('adminBulkPreview');
+      const btn=document.getElementById('adminBulkImportBtn');
+      const result=document.getElementById('adminBulkResult');
+      bulkUserRows=[]; btn.style.display='none'; result.textContent='';
+      if(userProfile?.role!=='superadmin') return preview.textContent='Akses khusus Super Admin.';
+      if(!input.files?.[0]) return preview.textContent='Pilih file Excel terlebih dahulu.';
+      try {
+        const wb=XLSX.read(await input.files[0].arrayBuffer(),{type:'array',cellDates:true});
+        const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:true});
+        if(!rows.length) throw new Error('File tidak memiliki baris data.');
+        const get=(r,aliases)=>{const k=Object.keys(r).find(x=>aliases.includes(bulkNormalizeHeader(x)));return k?r[k]:'';};
+        bulkUserRows=rows.map((r,i)=>({
+          employee_id:String(get(r,['employeeid'])||'').trim(),
+          full_name:String(get(r,['fullname','namalengkap'])||'').trim(),
+          unit_kerja:String(get(r,['organization','unitkerja','unitkerjadivisi'])||'').trim(),
+          job_position:String(get(r,['jobposition','jabatan'])||'').trim(),
+          tanggal_bergabung:bulkDate(get(r,['joindate','tanggalbergabung'])),
+          email:String(get(r,['email','addressemail'])||'').trim().toLowerCase(),
+          approval_line:String(get(r,['approvalline','atasanlangsung','approval'])||'').trim(),
+          row_number:i+2
+        })).filter(x=>x.full_name||x.email);
+        const errors=[],seen=new Set();
+        bulkUserRows.forEach(x=>{
+          if(!x.full_name||!x.email||!x.unit_kerja||!x.job_position) errors.push('Baris '+x.row_number+': Full Name, Organization, Job Position, dan Email wajib diisi.');
+          if(x.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email)) errors.push('Baris '+x.row_number+': email tidak valid.');
+          if(x.email&&seen.has(x.email)) errors.push('Email duplikat dalam file: '+x.email);
+          seen.add(x.email);
+        });
+        if(errors.length) {
+          preview.textContent=errors.slice(0,15).join('\n')+(errors.length>15?'\nDan '+(errors.length-15)+' kesalahan lain.':'');
+          return;
+        }
+        const noApproval=bulkUserRows.filter(x=>!x.approval_line).length;
+        preview.innerHTML='<b>'+bulkUserRows.length+' data siap diproses.</b><br>Job Level diabaikan. Approval Line akan dicocokkan otomatis berdasarkan nama dan disimpan ke profil pengguna.'+(noApproval?'<br><span style="color:#b45309">'+noApproval+' baris tidak memiliki Approval Line.</span>':'');
+        btn.style.display='block';
+      } catch(err) { preview.textContent='Gagal membaca file: '+(err.message||err); }
+    }
+    async function importBulkUsers() {
+      const btn=document.getElementById('adminBulkImportBtn');
+      const result=document.getElementById('adminBulkResult');
+      if(userProfile?.role!=='superadmin') return alert('Akses khusus Super Admin.');
+      if(!bulkUserRows.length) return alert('Periksa file terlebih dahulu.');
+      if(!confirm('Buat '+bulkUserRows.length+' akun dengan password awal 123456?')) return;
+      btn.disabled=true; result.textContent='Memproses akun dan Approval Line...';
+      try {
+        const {data:{session}}=await supabaseClient.auth.getSession();
+        if(!session?.access_token) throw new Error('Sesi login tidak ditemukan.');
+        const {data,error}=await supabaseClient.functions.invoke('bulk-create-users',{body:{users:bulkUserRows},headers:{Authorization:'Bearer '+session.access_token}});
+        if(error) throw error;
+        const failed=data?.failed||[], warnings=data?.approval_warnings||[];
+        result.textContent='Selesai. Akun dibuat: '+(data?.created||0)+'. Gagal: '+failed.length+'. Approval Line perlu diperiksa: '+warnings.length+'.'+
+          (failed.length?'\n\nGagal:\n'+failed.map(x=>x.email+': '+x.error).join('\n'):'')+
+          (warnings.length?'\n\nApproval Line:\n'+warnings.join('\n'):'');
+        await muatMenuSuperAdmin();
+      } catch(err) {
+        result.textContent='Import gagal: '+(err.message||err)+'. Pastikan Edge Function bulk-create-users sudah dideploy dan secret SUPABASE_SERVICE_ROLE_KEY sudah diatur.';
+      } finally { btn.disabled=false; }
+    }
+
+    async function superAdminRegisterUser() {
   const name = document.getElementById('adminNewName').value.trim();
   const email = document.getElementById('adminNewEmail').value.trim();
   const phone = document.getElementById('adminNewPhone').value.trim();
