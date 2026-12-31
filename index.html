@@ -820,13 +820,23 @@
     }
 
     async function checkAuth() {
-      const { data: { user } } = await supabaseClient.auth.getUser();
-      if (user && !sedangPemulihan) {
+      const statusEl = document.getElementById('status');
+      try {
+        const { data, error } = await supabaseClient.auth.getUser();
+        if (error) throw error;
+        const user = data?.user;
+        if (!user || sedangPemulihan) return;
         currentUser = user;
-        document.getElementById('authSection').classList.add('hidden');
-        document.getElementById('mainDashboard').classList.remove('hidden');
+        if (statusEl) statusEl.textContent = 'Akun terverifikasi. Memuat data profil...';
+        const authSection = document.getElementById('authSection');
+        const mainDashboard = document.getElementById('mainDashboard');
+        authSection?.classList.add('hidden');
+        mainDashboard?.classList.remove('hidden');
         tampilkanTanggalHariIni();
         await muatProfil();
+        if (!userProfile) {
+          throw new Error('Sesi login aktif, tetapi profil pegawai tidak berhasil dimuat untuk akun ' + (user.email || user.id) + '.');
+        }
         await muatUserRequests();
         await muatRiwayat();
         await muatShiftHariIni();
@@ -836,6 +846,13 @@
         await muatRiwayatShift();
         await muatRiwayatClaim();
         aktifkanSinkronisasiShift();
+        if (statusEl) statusEl.textContent = '';
+      } catch (err) {
+        console.error('BHINNEKA checkAuth/profile initialization error:', err);
+        if (statusEl) {
+          statusEl.style.color = '#b91c1c';
+          statusEl.textContent = 'Data akun belum berhasil dimuat: ' + (err?.message || 'Gangguan saat menghubungkan akun dan profil.');
+        }
       }
     }
     // Tautan pemulihan Supabase mengembalikan pengguna ke URL aplikasi ini.
