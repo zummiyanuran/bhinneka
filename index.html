@@ -440,8 +440,31 @@
       </section>
       <section id="adminPageAttendance" class="admin-page hidden">
         <h3>Kehadiran Seluruh Pegawai</h3>
-        <div class="admin-toolbar"><input id="adminAttendanceSearch" placeholder="Cari nama atau unit..." oninput="renderAdminWorkspace('attendance')"><input id="adminAttendanceMonth" type="month" onchange="loadAdminWorkspace('attendance')"><button onclick="loadAdminWorkspace('attendance')">Muat Ulang</button></div>
+        <div class="admin-toolbar"><input id="adminAttendanceSearch" placeholder="Cari nama atau unit..." oninput="renderAdminWorkspace('attendance')"><input id="adminAttendanceMonth" type="month" onchange="refreshAdminAttendanceAndShift()"><button onclick="refreshAdminAttendanceAndShift()">Muat Ulang</button></div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px;"><button class="btn-excel" onclick="exportToExcel()">Export Excel Presensi</button><button class="btn-pdf" onclick="exportToPDF()">Export PDF Presensi</button><button class="btn-excel" style="background:#0284c7;" onclick="exportLemburToExcel()">Export Excel Lembur</button></div>
         <div id="adminAttendanceList" class="admin-record-list"></div>
+        <hr style="margin:18px 0;border:0;border-top:1px solid #e8deef;">
+        <h3>Jadwal Shift Seluruh Pegawai</h3>
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;padding:12px;border-radius:12px;margin-bottom:12px;">
+          <label for="adminShiftUser" style="font-size:12px;font-weight:700;">Filter Pengguna</label>
+          <select id="adminShiftUser" onchange="muatJadwalShiftSuperAdmin()"><option value="ALL">Semua Pengguna</option></select>
+          <small style="display:block;margin-top:7px;color:#475569;">Perubahan shift yang disetujui dapat diedit langsung oleh Super Admin. Shift standar dan hari libur tetap ditampilkan.</small>
+        </div>
+        <div id="adminShiftSchedule" style="max-height:420px;overflow:auto;text-align:left;" aria-live="polite"></div>
+        <hr style="margin:18px 0;border:0;border-top:1px solid #e8deef;">
+        <h3>Edit Kehadiran Pegawai</h3>
+        <div style="background:#f8f5fb;border:1px solid #e8deef;padding:12px;border-radius:12px;">
+          <label>Pilih Pegawai</label><select id="adminEditUserSelect"><option value="">-- Pilih Pegawai --</option></select>
+          <label>Tanggal Presensi</label><input type="date" id="adminEditDate">
+          <div class="time-container"><div><label>Jam Masuk</label><input type="time" id="adminEditJamMasuk" value="09:00"></div><div><label>Jam Pulang</label><input type="time" id="adminEditJamPulang" value="17:00"></div></div>
+          <label>Catatan Lokasi / Alasan Edit</label><input type="text" id="adminEditLokasi" value="Penyesuaian presensi oleh Super Admin">
+          <button class="btn-secondary" style="margin-top:8px;" onclick="superAdminUpdatePresensi()">Simpan Perubahan Kehadiran</button>
+          <div id="adminAttendanceEditStatus" role="status" style="margin-top:8px;"></div>
+        </div>
+        <div id="adminFilterMagang" class="hidden"><select><option value="ALL">Semua Pegawai</option></select></div>
+        <div id="adminFilterRole" class="hidden"><select><option value="ALL">Semua Tingkatan</option></select></div>
+        <input type="month" id="adminFilterBulan" class="hidden">
+        <div id="adminRekapList" class="hidden"></div>
       </section>
       <section id="adminPageLeave" class="admin-page hidden">
         <h3>Cuti Seluruh Pegawai</h3>
@@ -450,87 +473,6 @@
       </section>
       <!-- TAB KHUSUS SUPER ADMIN -->
       <div id="tabAdmin" class="hidden">
-        <h4 style="margin-bottom:8px;">Rekap Presensi & Lembur (Super Admin)</h4>
-        
-        <div style="background:#f1f5f9; padding:10px; border-radius:8px; text-align:left; margin-bottom:12px;">
-          <label style="font-size:11px; font-weight:bold;">Filter Pegawai:</label>
-          <select id="adminFilterMagang" onchange="muatRekapPresensiSuperAdmin()">
-            <option value="ALL">-- Semua Pegawai --</option>
-          </select>
-
-          <label for="adminFilterRole" style="font-size:11px; font-weight:bold; margin-top:6px; display:block;">Filter Level Jabatan:</label>
-          <select id="adminFilterRole" onchange="muatRekapPresensiSuperAdmin()">
-            <option value="ALL">Semua Tingkatan</option>
-            <option value="Sekretaris Jenderal">Sekretaris Jenderal</option>
-            <option value="Koordinator">Koordinator</option>
-            <option value="Asisten Koordinator">Asisten Koordinator</option>
-            <option value="Staf Bidang/Divisi">Staf Bidang/Divisi</option>
-            <option value="Staf Operasional">Staf Operasional</option>
-            <option value="Tenaga Pendukung">Tenaga Pendukung</option>
-            <option value="Pemagang">Pemagang</option>
-          </select>
-
-          <label style="font-size:11px; font-weight:bold; margin-top:6px; display:block;">Filter Bulan & Tahun:</label>
-          <input type="month" id="adminFilterBulan" onchange="muatRekapPresensiSuperAdmin()">
-
-          <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
-            <button class="btn-excel" onclick="exportToExcel()">📊 Export Excel Presensi</button>
-            <button class="btn-pdf" onclick="exportToPDF()">📄 Export PDF Presensi</button>
-            <button class="btn-excel" style="background:#0284c7;" onclick="exportLemburToExcel()">🌙 Export Excel Lembur</button>
-          </div>
-        </div>
-
-        <h4 style="margin-bottom:6px;">Data Rekap Presensi</h4>
-        <div id="adminRekapList" style="max-height:180px; overflow-y:auto;"></div>
-
-        <hr style="margin: 15px 0; border:0; border-top: 1px solid #e2e8f0;">
-
-        <!-- JADWAL SHIFT SELURUH PENGGUNA -->
-        <h4 style="margin-bottom:8px; color:#60358b;">📅 Jadwal Shift Seluruh Pengguna</h4>
-        <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:10px; border-radius:8px; text-align:left; margin-bottom:12px;">
-          <label for="adminShiftUser" style="font-size:11px; font-weight:bold;">Filter Pengguna:</label>
-          <select id="adminShiftUser" onchange="muatJadwalShiftSuperAdmin()">
-            <option value="ALL">-- Semua Pengguna --</option>
-          </select>
-          <label for="adminShiftMonth" style="font-size:11px; font-weight:bold; margin-top:6px; display:block;">Bulan & Tahun:</label>
-          <input id="adminShiftMonth" type="month" onchange="muatJadwalShiftSuperAdmin()">
-          <button class="btn-secondary" style="margin-top:8px;" onclick="muatJadwalShiftSuperAdmin()">🔄 Muat Ulang Jadwal</button>
-          <small style="display:block; margin-top:6px; color:#475569;">Shift standar FT 09.00–17.00; perubahan hanya berlaku setelah disetujui. Pengajuan tertunda ditandai terpisah.</small>
-        </div>
-        <div id="adminShiftSchedule" style="max-height:360px; overflow:auto; text-align:left;" aria-live="polite"></div>
-
-        <hr style="margin: 15px 0; border:0; border-top: 1px solid #e2e8f0;">
-
-        <!-- MODUL KHUSUS SUPER ADMIN: EDIT/OVERWRITE PRESENSI PEGAWAI -->
-        <h4 style="margin-bottom:8px; color:#60358b;">🛠️ Edit / Injeksi Presensi Pegawai</h4>
-        <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:10px; border-radius:8px; text-align:left; margin-bottom:12px;">
-          <label style="font-size:11px; font-weight:bold;">Pilih Pegawai:</label>
-          <select id="adminEditUserSelect">
-            <option value="">-- Pilih Pegawai --</option>
-          </select>
-
-          <label style="font-size:11px; font-weight:bold; margin-top:4px; display:block;">Pilih Tanggal Presensi:</label>
-          <input type="date" id="adminEditDate">
-
-          <div class="time-container" style="margin-top:4px;">
-            <div>
-              <label style="font-size:10px; display:block;">Jam Masuk (Clockin):</label>
-              <input type="time" id="adminEditJamMasuk" value="09:00">
-            </div>
-            <div>
-              <label style="font-size:10px; display:block;">Jam Pulang (Clockout):</label>
-              <input type="time" id="adminEditJamPulang" value="17:00">
-            </div>
-          </div>
-
-          <label style="font-size:11px; font-weight:bold; margin-top:4px; display:block;">Catatan Lokasi / Alasan Edit:</label>
-          <input type="text" id="adminEditLokasi" placeholder="Diubah oleh Super Admin / Penyesuaian Presensi" value="Diubah oleh Super Admin">
-
-          <button class="btn-secondary" style="margin-top:8px;" onclick="superAdminUpdatePresensi()">Simpan Perubahan Presensi</button>
-        </div>
-
-        <hr style="margin: 15px 0; border:0; border-top: 1px solid #e2e8f0;">
-
         <h4 style="margin-bottom:8px;">Manajemen Akun Baru</h4>
         <div style="background:#f8fafc; padding:10px; border-radius:8px; text-align:left; margin-bottom:12px;">
           <input type="text" id="adminNewName" placeholder="Nama Lengkap">
@@ -1033,7 +975,7 @@
       if(page==='dashboard') {
         muatMenuSuperAdmin();
         muatRekapPresensiSuperAdmin();
-        muatJadwalShiftSuperAdmin();
+        refreshAdminAttendanceAndShift();
       } else if(page==='approvals') {
         muatDaftarPersetujuan();
       } else {
@@ -1066,9 +1008,13 @@
       document.getElementById('adminEditJamMasuk').value=masuk?.jam_masuk||'';
       document.getElementById('adminEditJamPulang').value=pulang?.jam_masuk||'';
       document.getElementById('adminEditLokasi').value='Penyesuaian presensi oleh Super Admin';
-      switchAdminPage('dashboard');
+      switchAdminPage('attendance');
       document.getElementById('adminEditUserSelect').scrollIntoView({behavior:'smooth',block:'center'});
       alert('Pegawai dan tanggal telah dipilih. Periksa jam, lalu simpan perubahan.');
+    }
+    async function refreshAdminAttendanceAndShift() {
+      await loadAdminWorkspace('attendance');
+      await muatJadwalShiftSuperAdmin();
     }
     function renderAdminWorkspace(kind) {
       const byId=Object.fromEntries(adminWorkspaceCache.profiles.map(p=>[p.id,p]));
@@ -2500,13 +2446,28 @@
       });
     }
 
+    async function editAdminShift(requestId,currentValue) {
+      if (userProfile?.role !== 'superadmin') return alert('Akses khusus Super Admin.');
+      const options='FT,EM,WFH FT,WFH EM,Kegiatan Luar Kantor,Day Off';
+      const next=prompt('Masukkan shift baru. Pilihan: '+options+'\nUntuk shift dengan jam khusus, tuliskan nama dan jamnya.',currentValue||'FT');
+      if(next===null)return;
+      if(!next.trim())return alert('Nama shift tidak boleh kosong.');
+      if(!confirm('Simpan perubahan shift menjadi "'+next.trim()+'"?'))return;
+      try {
+        const {data,error}=await supabaseClient.from('requests').update({shift_choice:next.trim()}).eq('id',requestId).eq('type','shift').eq('status','Disetujui').select('id').maybeSingle();
+        if(error)throw error;
+        if(!data)throw new Error('Data shift tidak berubah. Periksa izin akses atau status pengajuan.');
+        alert('Shift berhasil diperbarui.');
+        await muatJadwalShiftSuperAdmin();
+      } catch(err) { alert('Gagal mengubah shift: '+(err.message||err)); }
+    }
     async function muatJadwalShiftSuperAdmin() {
       const container = document.getElementById('adminShiftSchedule');
       if (userProfile?.role !== 'superadmin') {
         container.textContent = 'Fitur ini hanya tersedia bagi Super Admin.';
         return;
       }
-      const monthValue = document.getElementById('adminShiftMonth').value || formatTanggalLokal(new Date()).slice(0, 7);
+      const monthValue = document.getElementById('adminAttendanceMonth').value || formatTanggalLokal(new Date()).slice(0, 7);
       const selectedUser = document.getElementById('adminShiftUser').value;
       const [year, month] = monthValue.split('-').map(Number);
       if (!year || !month || month < 1 || month > 12) {
@@ -2519,7 +2480,7 @@
       const nextYear = month === 12 ? year + 1 : year;
       const dateEnd = nextYear + endDate.slice(4);
       const profilesQuery = supabaseClient.from('profiles').select('*');
-      const requestsQuery = supabaseClient.from('requests').select('user_id,date,type,status,shift_choice,description,created_at')
+      const requestsQuery = supabaseClient.from('requests').select('id,user_id,date,type,status,shift_choice,description,created_at')
         .eq('type', 'shift').gte('date', startDate).lt('date', dateEnd);
       const [profilesResult, requestsResult] = await Promise.all([profilesQuery, requestsQuery]);
       if (profilesResult.error || requestsResult.error) {
@@ -2558,10 +2519,10 @@
           const pending = allRequests.some(req => req.status === 'Pending');
           const shift = approved ? (approved.shift_choice || 'Shift disetujui') : off ? 'Day Off (00.00 - 00.00)' : 'Shift FT (09.00 - 17.00)';
           const status = approved ? 'Disetujui' : pending ? 'Menunggu persetujuan' : off ? 'Libur' : 'Shift standar';
-          rows += `<tr><td style="padding:6px; border-bottom:1px solid #e2e8f0; white-space:nowrap;">${escapeHtml(dt.toLocaleDateString('id-ID',{day:'2-digit',month:'short'}))}</td>
-            <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${escapeHtml(employee.nama_lengkap || employee.full_name || 'Pengguna')}<small style="display:block;color:#64748b;">${escapeHtml(employee.unit_kerja || 'Umum')}</small></td>
-            <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${escapeHtml(shift)}</td>
-            <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${escapeHtml(status)}${pending && approved ? '<small style="display:block;color:#b45309;">Ada pengajuan baru tertunda</small>' : ''}</td></tr>`;
+          rows += `<tr><td style="padding:6px;border-bottom:1px solid #e2e8f0;white-space:nowrap;">${escapeHtml(dt.toLocaleDateString('id-ID',{day:'2-digit',month:'short'}))}</td>
+            <td style="padding:6px;border-bottom:1px solid #e2e8f0;">${escapeHtml(employee.nama_lengkap || employee.full_name || 'Pengguna')}<small style="display:block;color:#64748b;">${escapeHtml(employee.unit_kerja || 'Umum')}</small></td>
+            <td style="padding:6px;border-bottom:1px solid #e2e8f0;">${escapeHtml(shift)}</td>
+            <td style="padding:6px;border-bottom:1px solid #e2e8f0;">${escapeHtml(status)}${pending && approved ? '<small style="display:block;color:#b45309;">Ada pengajuan baru tertunda</small>' : ''}${approved?.id ? '<button type="button" style="display:block;width:auto;margin:5px 0 0;padding:5px 8px;font-size:11px;" onclick="editAdminShift(&quot;'+escapeHtml(approved.id)+'&quot;,&quot;'+escapeHtml(approved.shift_choice||'')+'&quot;)">Edit Shift</button>' : ''}</td></tr>`;
         }
       });
       container.innerHTML = employees.length
@@ -2792,8 +2753,8 @@
         listUserIds = listUserIds.filter(id => id === filterUser);
       }
 
-      if (filterRole !== 'ALL') {
-        listUserIds = listUserIds.filter(id => normalizeAccessRole(usersMap[id]?.role) === filterRole);
+      if (filterJobLevel !== 'ALL') {
+        listUserIds = listUserIds.filter(id => String(usersMap[id]?.job_level || '').trim() === filterJobLevel);
       }
 
       const jumlahHari = new Date(tahun, bulan + 1, 0).getDate();
@@ -2949,7 +2910,7 @@
 
     async function exportLemburToExcel() {
       const filterUser = document.getElementById('adminFilterMagang').value;
-      const filterRole = document.getElementById('adminFilterRole').value;
+      const filterJobLevel = document.getElementById('adminFilterRole').value;
       const filterBulanVal = document.getElementById('adminFilterBulan').value;
 
       let tahun, bulan;
