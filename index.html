@@ -509,13 +509,13 @@
           <button class="btn-purple" onclick="superAdminRegisterUser()">Buat Akun Baru</button>
         </div>
 
-        <h4 style="margin:14px 0 6px;">Upload Pengguna Massal</h4>
+        <h4 style="margin:14px 0 6px;">Upload dan Update Data Pegawai Massal</h4>
         <div style="background:#f8fafc;padding:10px;border:1px solid #e2e8f0;border-radius:8px;text-align:left;margin-bottom:12px;">
-          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel sesuai format data kepegawaian. Kolom yang digunakan: Employee ID, Full Name, Organization, Job Position, Job Level, Join Date, Email, dan Approval Line. Password awal semua akun: <b>123456</b>.</small>
+          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel dengan kolom Employee ID, Full Name, Organization, Job Position, Job Level, Join Date, Email, dan Approval Line. Email baru dibuatkan akun dengan password awal <b>123456</b>; email existing akan memperbarui data pegawai tanpa mengubah password atau ID akun.</small>
           <input type="file" id="adminBulkUserFile" accept=".xlsx,.xls" style="font-size:11px;">
           <button type="button" class="btn-purple" id="adminBulkPreviewBtn" onclick="previewBulkUsers()">Periksa File dan Tampilkan Ringkasan</button>
           <div id="adminBulkPreview" style="font-size:11px;margin-top:8px;"></div>
-          <button type="button" id="adminBulkImportBtn" class="btn-secondary" style="display:none;" onclick="importBulkUsers()">Buat Semua Akun dari Excel</button>
+          <button type="button" id="adminBulkImportBtn" class="btn-secondary" style="display:none;" onclick="importBulkUsers()">Proses Upload / Update Pegawai</button>
           <div id="adminBulkResult" style="font-size:11px;margin-top:8px;white-space:pre-wrap;"></div>
         </div>
 
