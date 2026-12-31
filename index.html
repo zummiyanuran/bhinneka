@@ -162,6 +162,7 @@
         <div class="saldo-badge-box">
           <div class="saldo-badge" id="saldoTahunanDisplay" style="background:#e0f2fe; border-color:#bae6fd; color:#0369a1;">📅 Cuti Tahunan (CT): 0 Hari</div>
           <div class="saldo-badge" id="saldoCutiDisplay">🎁 Cuti Kompensasi (CKOMP): 0 Hari</div>
+          <div class="saldo-badge" id="saldoBesarDisplay" style="background:#f3e8ff; border-color:#e9d5ff; color:#7e22ce;">🏖️ Cuti Besar (CB): 0 Hari</div>
         </div>
 
         <button id="btnMasuk" onclick="catatPresensi('Masuk')">Clockin</button>
@@ -580,6 +581,7 @@
           <div><b>Tanggal Berakhir:</b> <span id="profileTanggalBerakhirText">-</span></div>
           <div><b>Saldo Cuti Tahunan (CT):</b> <span id="profileSaldoTahunanText">0 Hari</span></div>
           <div><b>Saldo Cuti Kompensasi (CKOMP):</b> <span id="profileSaldoText">0 Hari</span></div>
+          <div><b>Saldo Cuti Besar (CB):</b> <span id="profileSaldoBesarText">0 Hari</span></div>
         </div>
 
         <label style="font-size:11px; display:block; text-align:left; margin-top:6px;">Pilih Foto Profil:</label>
@@ -1417,6 +1419,7 @@
         const phone = data.phone_number || '';
         const saldoCutiKompensasi = data.saldo_cuti_kompensasi || 0;
         const saldoTahunan = data.saldo_cuti_tahunan !== undefined ? data.saldo_cuti_tahunan : 0;
+        const saldoCutiBesar = Number(data.saldo_cuti_besar || 0);
 
         document.getElementById('userName').innerText = nama;
         document.getElementById('userRoleBadge').innerText = `Posisi: ${posisiText}`;
@@ -1429,12 +1432,15 @@
         document.getElementById('profileTanggalBerakhirText').innerText = tampilkanTanggalKepegawaian(data.tanggal_berakhir);
         document.getElementById('profileSaldoText').innerText = `${saldoCutiKompensasi} Hari`;
         document.getElementById('profileSaldoTahunanText').innerText = `${saldoTahunan} Hari`;
+        document.getElementById('profileSaldoBesarText').innerText = `${saldoCutiBesar} Hari`;
+        document.getElementById('saldoBesarDisplay').innerText = `🏖️ Cuti Besar (CB): ${saldoCutiBesar} Hari`;
         document.getElementById('saldoCutiDisplay').innerText = `🎁 Cuti Kompensasi (CKOMP): ${saldoCutiKompensasi} Hari`;
         document.getElementById('saldoTahunanDisplay').innerText = `📅 Cuti Tahunan (CT): ${saldoTahunan} Hari`;
 
         // KONTROL OPSI DROPDOWN CUTI BERDASARKAN SALDO
         const optCT = document.getElementById('opt_CT');
         const optCKomp = document.getElementById('opt_CKOMP');
+        const optCB = document.getElementById('opt_CB');
         
         if (optCT) {
           if (saldoTahunan <= 0) {
@@ -1454,6 +1460,11 @@
             optCKomp.disabled = false;
             optCKomp.innerText = `CKOMP (Cuti Kompensasi) - sisa ${saldoCutiKompensasi} hari`;
           }
+        }
+
+        if (optCB) {
+          optCB.disabled = saldoCutiBesar < 1;
+          optCB.innerText = saldoCutiBesar < 1 ? 'CB (Cuti Besar) - Saldo 0 Hari' : `CB (Cuti Besar) - sisa ${saldoCutiBesar} hari`;
         }
 
         // Atur default dropdown jika pilihan pertama terdisable
@@ -1565,6 +1576,12 @@
           const saldoT = userProfile?.saldo_cuti_tahunan !== undefined ? userProfile.saldo_cuti_tahunan : 0;
           if (saldoT < 1) {
             return status.innerHTML = "<span style='color:red'>Saldo Cuti Tahunan Anda 0 Hari. Pengajuan tidak dapat dikirim!</span>";
+          }
+        }
+        if (shiftChoice === 'CB') {
+          const saldoCB = Number(userProfile?.saldo_cuti_besar || 0);
+          if (saldoCB < 1) {
+            return status.innerHTML = "<span style='color:red'>Saldo Cuti Besar Anda tidak mencukupi. Pengajuan tidak dapat dikirim!</span>";
           }
         }
         if (shiftChoice === 'CKOMP') {
@@ -2136,6 +2153,10 @@
                   <label style="font-size:10px; display:block;">Cuti Kompensasi (CKOMP):</label>
                   <input type="number" id="saldo_${u.id}" value="${u.saldo_cuti_kompensasi || 0}" min="0" style="padding:2px; font-size:10px;">
                 </div>
+              </div>
+              <div style="margin-top:4px;">
+                <label style="font-size:10px; display:block;">Cuti Besar (CB):</label>
+                <input type="number" id="saldoBesar_${u.id}" value="${u.saldo_cuti_besar || 0}" min="0" style="padding:2px; font-size:10px; width:100%;">
               </div>
 
               <div style="display:flex; gap:6px; margin-top:4px;">
@@ -3122,6 +3143,7 @@
       const unitBaru = document.getElementById(`unit_${targetUserId}`).value;
       const saldoBaru = parseInt(document.getElementById(`saldo_${targetUserId}`).value) || 0;
       const saldoTahunanBaru = parseInt(document.getElementById(`saldoTahunan_${targetUserId}`).value) || 0;
+      const saldoCutiBesarBaru = parseInt(document.getElementById(`saldoBesar_${targetUserId}`).value) || 0;
       const spvBaru = document.getElementById(`spv_${targetUserId}`).value || null;
       const pwdBaru = document.getElementById(`resetPwd_${targetUserId}`).value;
       const tanggalBergabung = document.getElementById(`tanggalBergabung_${targetUserId}`).value || null;
@@ -3139,6 +3161,7 @@
         unit_kerja: unitBaru,
         saldo_cuti_kompensasi: saldoBaru,
         saldo_cuti_tahunan: saldoTahunanBaru,
+        saldo_cuti_besar: saldoCutiBesarBaru,
         supervisor_id: spvBaru,
         tanggal_bergabung: tanggalBergabung,
         tanggal_berakhir: tanggalBerakhir
