@@ -563,7 +563,7 @@
         
         <div style="text-align:left; font-size:11px; margin:6px 0; background:#f8fafc; padding:8px; border-radius:6px;">
           <div><b>Email:</b> <span id="profileEmailText">-</span></div>
-          <div><b>Jabatan:</b> <span id="profileRoleText">-</span></div>
+          <div><b>Posisi:</b> <span id="profileRoleText">-</span></div>
           <div><b>Unit Kerja:</b> <span id="profileUnitText">-</span></div>
           <div><b>Atasan Direct:</b> <span id="profileSupervisorText">-</span></div>
           <div><b>Tanggal Bergabung:</b> <span id="profileTanggalBergabungText">-</span></div>
@@ -1402,17 +1402,18 @@
         const nama = data.nama_lengkap || data.full_name || currentUser.email;
         const role = data.role || 'staf_divisi';
         const roleText = formatRoleLabel(role);
+        const posisiText = String(data.job_position || '').trim() || 'Posisi belum diisi';
         const unit = data.unit_kerja || 'Umum';
         const phone = data.phone_number || '';
         const saldoCutiKompensasi = data.saldo_cuti_kompensasi || 0;
         const saldoTahunan = data.saldo_cuti_tahunan !== undefined ? data.saldo_cuti_tahunan : 0;
 
         document.getElementById('userName').innerText = nama;
-        document.getElementById('userRoleBadge').innerText = `Jabatan: ${roleText}`;
+        document.getElementById('userRoleBadge').innerText = `Posisi: ${posisiText}`;
         document.getElementById('userUnitBadge').innerText = `Unit: ${unit}`;
 
         document.getElementById('profileEmailText').innerText = currentUser.email;
-        document.getElementById('profileRoleText').innerText = roleText;
+        document.getElementById('profileRoleText').innerText = posisiText;
         document.getElementById('profileUnitText').innerText = unit;
         document.getElementById('profileTanggalBergabungText').innerText = tampilkanTanggalKepegawaian(data.tanggal_bergabung);
         document.getElementById('profileTanggalBerakhirText').innerText = tampilkanTanggalKepegawaian(data.tanggal_berakhir);
