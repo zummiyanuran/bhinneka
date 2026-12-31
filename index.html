@@ -2335,110 +2335,107 @@
     }
 
     async function muatMenuSuperAdmin() {
-      const { data: spvs } = await supabaseClient.from('profiles').select('*');
-      listSupervisors = spvs || [];
-
+      const userListContainer = document.getElementById('adminUserList');
       const spvSelect = document.getElementById('adminNewSupervisor');
-      spvSelect.innerHTML = '<option value="">-- Tanpa Atasan Direct --</option>' + 
-        listSupervisors.map(s => `<option value="${s.id}">${s.nama_lengkap || s.full_name} (${formatRoleLabel(s.role)})</option>`).join('');
-
-      const { data: allUsers } = await supabaseClient.from('profiles').select('*');
-      
       const adminMagangSelect = document.getElementById('adminFilterMagang');
       const adminEditUserSelect = document.getElementById('adminEditUserSelect');
+      const shiftSelect = document.getElementById('adminShiftUser');
+      if (userListContainer) userListContainer.innerHTML = '<small style="color:#64748b;">Memuat direktori pegawai...</small>';
 
-      if (allUsers && allUsers.length > 0) {
-        const optionsHtml = allUsers.map(u => `<option value="${u.id}">${u.nama_lengkap || u.full_name} (${formatRoleLabel(u.role)})</option>`).join('');
-        adminMagangSelect.innerHTML = '<option value="ALL">-- Semua Pegawai --</option>' + optionsHtml;
-        adminEditUserSelect.innerHTML = '<option value="">-- Pilih Pegawai --</option>' + optionsHtml;
-        const shiftSelect = document.getElementById('adminShiftUser');
-        const previousShiftUser = shiftSelect.value;
-        shiftSelect.innerHTML = '<option value="ALL">-- Semua Pengguna --</option>' + optionsHtml;
-        shiftSelect.value = [...shiftSelect.options].some(o => o.value === previousShiftUser) ? previousShiftUser : 'ALL';
+      if (userProfile?.role !== 'superadmin') {
+        if (userListContainer) userListContainer.innerHTML = '<small style="color:#b91c1c;">Akses khusus Super Admin.</small>';
+        return;
       }
 
-      const userListContainer = document.getElementById('adminUserList');
-      if (allUsers && allUsers.length > 0) {
-        userListContainer.innerHTML = allUsers.map(u => {
-          const namaUser = u.nama_lengkap || u.full_name || 'Pengguna';
+      const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      try {
+        const { data: allUsers, error } = await supabaseClient
+          .from('profiles')
+          .select('*')
+          .order('nama_lengkap', { ascending: true });
 
-          let optionSupervisorsHtml = '<option value="">-- Tanpa Atasan --</option>';
-          listSupervisors.forEach(s => {
-            if (s.id !== u.id) {
-              const isSel = u.supervisor_id === s.id ? 'selected' : '';
-              optionSupervisorsHtml += `<option value="${s.id}" ${isSel}>${s.nama_lengkap || s.full_name} (${formatRoleLabel(s.role)})</option>`;
-            }
-          });
+        if (error) throw error;
+        const users = allUsers || [];
+        listSupervisors = users;
+
+        if (spvSelect) {
+          spvSelect.innerHTML = '<option value="">-- Tanpa Atasan Direct --</option>' +
+            users.map(s => '<option value="' + esc(s.id) + '">' + esc(s.nama_lengkap || s.full_name || 'Tanpa nama') + ' (' + esc(s.job_position || 'Posisi belum diisi') + ')</option>').join('');
+        }
+
+        if (users.length) {
+          const optionsHtml = users.map(u => '<option value="' + esc(u.id) + '">' + esc(u.nama_lengkap || u.full_name || 'Tanpa nama') + ' (' + esc(u.job_position || 'Posisi belum diisi') + ')</option>').join('');
+          if (adminMagangSelect) adminMagangSelect.innerHTML = '<select><option value="ALL">-- Semua Pegawai --</option></select>';
+          if (adminEditUserSelect) adminEditUserSelect.innerHTML = '<option value="">-- Pilih Pegawai --</option>' + optionsHtml;
+          if (shiftSelect) {
+            const previousShiftUser = shiftSelect.value;
+            shiftSelect.innerHTML = '<option value="ALL">-- Semua Pengguna --</option>' + optionsHtml;
+            shiftSelect.value = [...shiftSelect.options].some(o => o.value === previousShiftUser) ? previousShiftUser : 'ALL';
+          }
+        } else {
+          if (adminEditUserSelect) adminEditUserSelect.innerHTML = '<option value="">Belum ada data pegawai</option>';
+          if (userListContainer) userListContainer.innerHTML = '<div class="admin-record"><b>Direktori pegawai masih kosong.</b><div class="admin-record-meta">Belum ada profil yang dapat ditampilkan dari tabel profiles.</div></div>';
+          return;
+        }
+
+        userListContainer.innerHTML = users.map(u => {
+          const id = esc(u.id);
+          const name = esc(u.nama_lengkap || u.full_name || 'Pengguna tanpa nama');
+          const email = esc(u.email || '');
+          const position = esc(u.job_position || u.posisi || 'Posisi belum diisi');
+          const level = esc(u.job_level || 'Tingkatan belum diisi');
+          const unit = esc(u.unit_kerja || 'Umum');
+          const supervisors = '<option value="">-- Tanpa Atasan --</option>' + users
+            .filter(s => s.id !== u.id)
+            .map(s => '<option value="' + esc(s.id) + '"' + (u.supervisor_id === s.id ? ' selected' : '') + '>' + esc(s.nama_lengkap || s.full_name || 'Tanpa nama') + '</option>').join('');
 
           return `
-            <details class="list-item user-card-item" data-name="${namaUser.toLowerCase()}" data-search="${[namaUser,u.email||'',u.unit_kerja||'',u.job_position||u.posisi||''].join(' ').toLowerCase()}" style="margin-bottom:9px;border:1px solid #e2d8eb;border-radius:12px;padding:0;background:#fff;">
+            <details class="list-item user-card-item" data-name="${name.toLowerCase()}" data-search="${esc([u.nama_lengkap,u.full_name,u.email,u.unit_kerja,u.job_position,u.job_level].filter(Boolean).join(' ').toLowerCase())}" style="margin-bottom:9px;border:1px solid #e2d8eb;border-radius:12px;padding:0;background:#fff;text-align:left;">
               <summary style="cursor:pointer;list-style:none;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                <span style="min-width:0;"><b style="display:block;color:#43205f;">${namaUser}</b><small style="display:block;color:#64748b;margin-top:3px;">${u.job_position || u.posisi || 'Posisi belum diisi'} · ${u.unit_kerja || 'Umum'}${u.email ? ' · '+u.email : ''}</small></span>
+                <span style="min-width:0;">
+                  <b style="display:block;color:#43205f;">${name}</b>
+                  <small style="display:block;color:#64748b;margin-top:3px;">${position} · ${unit}</small>
+                  <small style="display:block;color:#64748b;">${email}</small>
+                </span>
                 <span style="flex-shrink:0;color:#60358a;font-size:12px;font-weight:700;">Pengaturan ▾</span>
               </summary>
-              <div style="padding:0 14px 14px;border-top:1px solid #eee8f3;">
-              <div style="margin-top:12px;">
-                <label style="font-size:10px; display:block;">Role Akses Sistem:</label>
-                <select id="role_${u.id}" style="padding:2px; font-size:10px; width:100%;">
-                  <option value="user" ${u.role!=='superadmin'?'selected':''}>User</option>
-                  <option value="superadmin" ${u.role==='superadmin'?'selected':''}>Super Admin</option>
+              <div style="padding:12px 14px 14px;border-top:1px solid #eee8f3;">
+                <div class="admin-record-meta" style="margin-bottom:10px;">Tingkatan: ${level} · ID Pegawai: ${esc(u.employee_id || '-')}</div>
+                <label>Role Akses Sistem</label>
+                <select id="role_${id}">
+                  <option value="user" ${u.role !== 'superadmin' ? 'selected' : ''}>User</option>
+                  <option value="superadmin" ${u.role === 'superadmin' ? 'selected' : ''}>Super Admin</option>
                 </select>
-              </div>
-
-              <div style="margin-top:4px;">
-                <label style="font-size:10px; display:block;">Unit Kerja / Divisi:</label>
-                <input type="text" id="unit_${u.id}" value="${u.unit_kerja || 'Umum'}" placeholder="Unit Kerja" style="padding:2px; font-size:10px;">
-              </div>
-
-              <div style="display:flex; gap:6px; margin-top:4px;">
-                <div style="flex:1;">
-                  <label style="font-size:10px; display:block;">Cuti Tahunan (CT):</label>
-                  <input type="number" id="saldoTahunan_${u.id}" value="${u.saldo_cuti_tahunan !== undefined ? u.saldo_cuti_tahunan : 0}" min="0" style="padding:2px; font-size:10px;">
-                  </div>
-            </details>
-                <div style="flex:1;">
-                  <label style="font-size:10px; display:block;">Cuti Kompensasi (CKOMP):</label>
-                  <input type="number" id="saldo_${u.id}" value="${u.saldo_cuti_kompensasi || 0}" min="0" style="padding:2px; font-size:10px;">
+                <label>Unit Kerja / Divisi</label>
+                <input type="text" id="unit_${id}" value="${unit}">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <div><label>Cuti Tahunan (CT)</label><input type="number" id="saldoTahunan_${id}" value="${Number(u.saldo_cuti_tahunan || 0)}" min="0"></div>
+                  <div><label>Cuti Kompensasi (CKOMP)</label><input type="number" id="saldo_${id}" value="${Number(u.saldo_cuti_kompensasi || 0)}" min="0"></div>
+                </div>
+                <label>Cuti Besar (CB)</label>
+                <input type="number" id="saldoBesar_${id}" value="${Number(u.saldo_cuti_besar || 0)}" min="0">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <div><label>Tanggal Bergabung</label><input type="date" id="tanggalBergabung_${id}" value="${esc(u.tanggal_bergabung || '')}"></div>
+                  <div><label>Tanggal Berakhir</label><input type="date" id="tanggalBerakhir_${id}" value="${esc(u.tanggal_berakhir || '')}"></div>
+                </div>
+                <label>Approval Line (Atasan Direct)</label>
+                <select id="spv_${id}">${supervisors}</select>
+                <label>Reset Password Pengguna</label>
+                <input type="password" id="resetPwd_${id}" placeholder="Kosongkan jika tidak diubah">
+                <div class="admin-actions">
+                  <button type="button" class="btn-secondary" onclick="simpanPengaturanUser('${id}')">Simpan Perubahan</button>
+                  <button type="button" class="btn-delete" onclick="hapusUserPermanen('${id}', '${name.replace(/'/g, '&#39;')}')">Offboard</button>
                 </div>
               </div>
-              <div style="margin-top:4px;">
-                <label style="font-size:10px; display:block;">Cuti Besar (CB):</label>
-                <input type="number" id="saldoBesar_${u.id}" value="${u.saldo_cuti_besar || 0}" min="0" style="padding:2px; font-size:10px; width:100%;">
-              </div>
-
-              <div style="display:flex; gap:6px; margin-top:4px;">
-                <div style="flex:1;">
-                  <label style="font-size:10px; display:block;">Tanggal Bergabung:</label>
-                  <input type="date" id="tanggalBergabung_${u.id}" value="${u.tanggal_bergabung || ''}" style="padding:3px; font-size:11px;">
-                </div>
-                <div style="flex:1;">
-                  <label style="font-size:10px; display:block;">Tanggal Berakhir:</label>
-                  <input type="date" id="tanggalBerakhir_${u.id}" value="${u.tanggal_berakhir || ''}" style="padding:3px; font-size:11px;">
-                </div>
-              </div>
-              <small style="display:block; text-align:left; color:#64748b; font-size:10px;">Kosongkan tanggal berakhir jika belum ditentukan.</small>
-
-              <div style="margin-top:4px;">
-                <label style="font-size:10px; display:block;">Approval Line (Atasan Direct):</label>
-                <select id="spv_${u.id}" style="padding:2px; font-size:10px;">
-                  ${optionSupervisorsHtml}
-                </select>
-              </div>
-
-              <div style="margin-top:4px;">
-                <label style="font-size:10px; display:block;">Reset Password Pengguna:</label>
-                <input type="password" id="resetPwd_${u.id}" placeholder="Password Baru" style="padding:2px; font-size:10px;">
-              </div>
-
-              <div style="display:flex; gap:4px; margin-top:6px; flex-wrap:wrap;">
-                <button class="btn-secondary" style="padding:3px 6px; font-size:10px;" onclick="simpanPengaturanUser('${u.id}')">Simpan Perubahan</button>
-                <button class="btn-delete" style="padding:3px 6px; font-size:10px;" onclick="hapusUserPermanen('${u.id}', '${namaUser}')">Offboard (Hapus Permanen)</button>
-              </div>
-            </div>
-          `;
+            </details>`;
         }).join('');
-      } else {
-        userListContainer.innerHTML = "<small>Tidak ada pengguna terdaftar.</small>";
+
+        const search = document.getElementById('adminSearchUser');
+        if (search && search.value) filterUserAdminList();
+      } catch (err) {
+        console.error('Gagal memuat direktori pegawai:', err);
+        if (userListContainer) userListContainer.innerHTML =
+          '<div class="admin-record"><b style="color:#b91c1c;">Direktori pegawai gagal dimuat.</b><div class="admin-record-meta">' + esc(err.message || err) + '</div><button type="button" onclick="muatMenuSuperAdmin()">Coba Muat Ulang</button></div>';
       }
     }
 
