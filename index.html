@@ -332,6 +332,11 @@
 
         <label style="font-size:11px; display:block; text-align:left; margin-top:4px;">Pilih Shift Baru:</label>
         <select id="shiftChoice">
+          <option value="FT (09.00 - 17.00)">FT (09.00 - 17.00)</option>
+          <option value="EM (08.00 - 16.00)">EM (08.00 - 16.00)</option>
+          <option value="WFH FT (09.00 - 17.00)">WFH FT (09.00 - 17.00)</option>
+          <option value="WFH EM (08.00 - 16.00)">WFH EM (08.00 - 16.00)</option>
+          <option value="Kegiatan Luar Kantor (09.00 - 17.00)">Kegiatan Luar Kantor (09.00 - 17.00)</option>
           <option value="S1 (07.00 - 15.00)">S1 (07.00 - 15.00)</option>
           <option value="PG (07.00 - 15.00)">PG (07.00 - 15.00)</option>
           <option value="SG (15.00 - 23.00)">SG (15.00 - 23.00)</option>
@@ -609,7 +614,7 @@
         const shift = SHIFT_DEFINITIONS[code];
         return code + ' (' + shift.start.replace(':','.') + ' - ' + shift.end.replace(':','.') + ')';
       }
-      if (value.includes('Kegiatan di Luar Kantor')) return 'Kegiatan di Luar Kantor (09.00 - 17.00)';
+      if (value.includes('Kegiatan Luar Kantor') || value.includes('Kegiatan di Luar Kantor')) return 'Kegiatan Luar Kantor (09.00 - 17.00)';
       if (value.includes('WFH FT')) return 'WFH FT (09.00 - 17.00)';
       if (value.includes('WFH EM') || value.includes('EM')) return 'WFH EM (08.00 - 16.00)';
       return 'FT (09.00 - 17.00)';
@@ -2569,7 +2574,7 @@
             shiftKerjaText = "Day Off (00.00 - 00.00)";
           } else if (shiftApproved) {
             const detailText = shiftApproved.shift_choice || shiftApproved.description || '';
-            if (detailText.includes('Kegiatan di Luar Kantor')) shiftKerjaText = "Kegiatan di Luar Kantor (09.00 - 17.00)";
+            if (detailText.includes('Kegiatan Luar Kantor') || detailText.includes('Kegiatan di Luar Kantor')) shiftKerjaText = "Kegiatan Luar Kantor (09.00 - 17.00)";
             else if (detailText.includes('WFH FT')) shiftKerjaText = "WFH FT (09.00 - 17.00)";
             else if (detailText.includes('WFH EM')) shiftKerjaText = "WFH EM (08.00 - 16.00)";
             else if (detailText.includes('EM') || detailText.includes('08.00')) shiftKerjaText = "EM (08.00 - 16.00)";
