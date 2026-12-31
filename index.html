@@ -534,7 +534,7 @@
 
         <h4 style="margin:14px 0 6px;">Upload dan Update Data Pegawai Massal</h4>
         <div style="background:#f8fafc;padding:10px;border:1px solid #e2e8f0;border-radius:8px;text-align:left;margin-bottom:12px;">
-          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel dengan kolom Employee ID, Full Name, Organization, Posisi (Job Position), Tingkatan (Job Level), Join Date, Email, dan Approval Line. Email baru dibuatkan akun dengan password awal <b>123456</b>; email existing akan memperbarui data pegawai tanpa mengubah password atau ID akun.</small>
+          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel dengan kolom Employee ID, Full Name, Organization, Posisi (Job Position), Tingkatan (Job Level), Join Date, End Date, Email, Approval Line, Saldo Cuti Tahunan, Saldo Cuti Kompensasi, dan Saldo Cuti Besar. Email baru dibuatkan akun dengan password awal <b>123456</b>; email existing akan memperbarui data pegawai tanpa mengubah password, role akses, atau ID akun. Kolom saldo yang dikosongkan pada akun existing tidak akan menimpa saldo saat ini.</small>
           <input type="file" id="adminBulkUserFile" accept=".xlsx,.xls" style="font-size:11px;">
           <button type="button" class="btn-purple" id="adminBulkPreviewBtn" onclick="previewBulkUsers()">Periksa File dan Tampilkan Ringkasan</button>
           <div id="adminBulkPreview" style="font-size:11px;margin-top:8px;"></div>
@@ -2098,7 +2098,7 @@
         const rows = [];
         for (let offset = 0; ; offset += 500) {
           const { data, error } = await supabaseClient.from('profiles')
-            .select('id,nama_lengkap,full_name,email,phone_number,role,job_position,job_level,unit_kerja,supervisor_id,tanggal_bergabung,tanggal_berakhir,saldo_cuti_tahunan,saldo_cuti_kompensasi')
+            .select('id,nama_lengkap,full_name,email,phone_number,role,employee_id,job_position,job_level,unit_kerja,supervisor_id,tanggal_bergabung,tanggal_berakhir,saldo_cuti_tahunan,saldo_cuti_kompensasi,saldo_cuti_besar')
             .order('id').range(offset, offset + 499);
           if (error) throw error;
           rows.push(...(data || []));
@@ -2110,6 +2110,7 @@
         const formatted = rows.map((p,i) => ({
           'No.': i + 1,
           'Nama Lengkap': String(p.nama_lengkap || p.full_name || ''),
+          'Employee ID': String(p.employee_id || ''),
           'Alamat Email': String(p.email || ''),
           'Nomor Telepon / WA': String(p.phone_number || ''),
           'Posisi (Job Position)': String(p.job_position || ''),
@@ -2119,7 +2120,8 @@
           'Tanggal Bergabung': String(p.tanggal_bergabung || ''),
           'Tanggal Berakhir': String(p.tanggal_berakhir || ''),
           'Saldo Cuti Tahunan': p.saldo_cuti_tahunan ?? '',
-          'Saldo Cuti Kompensasi': p.saldo_cuti_kompensasi ?? ''
+          'Saldo Cuti Kompensasi': p.saldo_cuti_kompensasi ?? '',
+          'Saldo Cuti Besar': p.saldo_cuti_besar ?? ''
         }));
         const ws = XLSX.utils.json_to_sheet(formatted);
         ws['!cols'] = [6,32,38,24,48,32,32,20,20,22,24].map(wch => ({wch}));
@@ -3025,6 +3027,10 @@
           job_position:String(get(r,['jobposition','posisi','jabatan'])||'').trim(),
           job_level:String(get(r,['joblevel','tingkatan','leveljabatan'])||'').trim(),
           tanggal_bergabung:bulkDate(get(r,['joindate','tanggalbergabung'])),
+          tanggal_berakhir:bulkDate(get(r,['enddate','tanggalberakhir'])),
+          saldo_cuti_tahunan:get(r,['saldocutitahunan','saldotahunan','ct']),
+          saldo_cuti_kompensasi:get(r,['saldocutikompensasi','saldokompensasi','ckomp']),
+          saldo_cuti_besar:get(r,['saldocutibesar','saldobesar','cb']),
           email:String(get(r,['email','addressemail'])||'').trim().toLowerCase(),
           approval_line:String(get(r,['approvalline','atasanlangsung','approval'])||'').trim(),
           row_number:i+2
@@ -3035,13 +3041,14 @@
           if(x.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email)) errors.push('Baris '+x.row_number+': email tidak valid.');
           if(x.email&&seen.has(x.email)) errors.push('Email duplikat dalam file: '+x.email);
           seen.add(x.email);
+          ['saldo_cuti_tahunan','saldo_cuti_kompensasi','saldo_cuti_besar'].forEach(k=>{if(x[k]!==''&&x[k]!==null&&x[k]!==undefined&&(!Number.isInteger(Number(x[k]))||Number(x[k])<0)) errors.push('Baris '+x.row_number+': '+k+' harus berupa angka bulat minimal 0.');});
         });
         if(errors.length) {
           preview.textContent=errors.slice(0,15).join('\n')+(errors.length>15?'\nDan '+(errors.length-15)+' kesalahan lain.':'');
           return;
         }
         const noApproval=bulkUserRows.filter(x=>!x.approval_line).length;
-        preview.innerHTML='<b>'+bulkUserRows.length+' data siap diproses.</b><br>Job Level akan disimpan terpisah dari role akses sistem. Approval Line dicocokkan otomatis berdasarkan nama.'+(noApproval?'<br><span style="color:#b45309">'+noApproval+' baris tidak memiliki Approval Line.</span>':'');
+        preview.innerHTML='<b>'+bulkUserRows.length+' data siap diproses.</b><br>Posisi, tingkatan, tanggal kerja, dan tiga jenis saldo cuti akan diproses. Email existing diperbarui tanpa mengubah password dan role akses. Approval Line dicocokkan berdasarkan nama.'+(noApproval?'<br><span style="color:#b45309">'+noApproval+' baris tanpa Approval Line akan mempertahankan atasan lama untuk akun existing.</span>':'');
         btn.style.display='block';
       } catch(err) { preview.textContent='Gagal membaca file: '+(err.message||err); }
     }
@@ -3050,15 +3057,15 @@
       const result=document.getElementById('adminBulkResult');
       if(userProfile?.role!=='superadmin') return alert('Akses khusus Super Admin.');
       if(!bulkUserRows.length) return alert('Periksa file terlebih dahulu.');
-      if(!confirm('Buat '+bulkUserRows.length+' akun dengan password awal 123456?')) return;
-      btn.disabled=true; result.textContent='Memproses akun dan Approval Line...';
+      if(!confirm('Proses '+bulkUserRows.length+' data pegawai? Akun baru akan dibuat dengan password 123456, sedangkan akun existing diperbarui tanpa mengubah password dan role akses.')) return;
+      btn.disabled=true; result.textContent='Memproses pembuatan akun, pembaruan data pegawai, saldo cuti, dan Approval Line...';
       try {
         const {data:{session}}=await supabaseClient.auth.getSession();
         if(!session?.access_token) throw new Error('Sesi login tidak ditemukan.');
         const {data,error}=await supabaseClient.functions.invoke('bulk-create-users',{body:{users:bulkUserRows},headers:{Authorization:'Bearer '+session.access_token}});
         if(error) throw error;
         const failed=data?.failed||[], warnings=data?.approval_warnings||[];
-        result.textContent='Selesai. Akun dibuat: '+(data?.created||0)+'. Gagal: '+failed.length+'. Approval Line perlu diperiksa: '+warnings.length+'.'+
+        result.textContent='Selesai. Akun baru: '+(data?.created||0)+'. Akun diperbarui: '+(data?.updated||0)+'. Gagal: '+failed.length+'. Approval Line perlu diperiksa: '+warnings.length+'.'+
           (failed.length?'\n\nGagal:\n'+failed.map(x=>x.email+': '+x.error).join('\n'):'')+
           (warnings.length?'\n\nApproval Line:\n'+warnings.join('\n'):'');
         await muatMenuSuperAdmin();
