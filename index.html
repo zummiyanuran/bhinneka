@@ -482,13 +482,7 @@
           
           <label style="font-size:11px;">Role Akses Sistem:</label>
           <select id="adminNewRole">
-            <option value="koordinator">Koordinator</option>
-            <option value="asisten_koordinator">Asisten Koordinator</option>
-            <option value="staf_divisi">Staf Divisi/Bidang</option>
-            <option value="analis">Tenaga Pendukung Analis (Setara Koordinator)</option>
-            <option value="teknis">Tenaga Pendukung Teknis (Setara Asisten Koordinator)</option>
-            <option value="administrasi">Tenaga Pendukung Administrasi (Setara Staf Divisi/Bidang)</option>
-            <option value="magang">Pemagang</option>
+            <option value="user" selected>User</option>
             <option value="superadmin">Super Admin</option>
           </select>
 
@@ -510,6 +504,7 @@
             <option value="Pengemudi">Pengemudi</option>
             <option value="Kurir">Kurir</option>
             <option value="Petugas Keamanan">Petugas Keamanan</option>
+            <option value="Pemagang">Pemagang</option>
           </select>
 
           <label style="font-size:11px;">Tingkatan (Job Level):</label>
@@ -521,6 +516,7 @@
             <option value="Staf Bidang/Divisi">Staf Bidang/Divisi</option>
             <option value="Staf Operasional">Staf Operasional</option>
             <option value="Tenaga Pendukung">Tenaga Pendukung</option>
+            <option value="Pemagang">Pemagang</option>
           </select>
 
           <label style="font-size:11px;">Unit Kerja / Divisi:</label>
@@ -1483,7 +1479,9 @@
           document.getElementById('profileSupervisorText').innerText = '-';
         }
 
-        const canApprove = ['koordinator', 'asisten_koordinator', 'analis', 'teknis', 'supervisor', 'superadmin'].includes(role);
+        const { count: directReportCount } = await supabaseClient.from('profiles')
+          .select('id', { count: 'exact', head: true }).eq('supervisor_id', currentUser.id);
+        const canApprove = role === 'superadmin' || (directReportCount || 0) > 0;
         if (canApprove) {
           document.getElementById('tabApproveBtn').classList.remove('hidden');
         } else {
@@ -2124,13 +2122,7 @@
               <div style="margin-top:4px;">
                 <label style="font-size:10px; display:block;">Role Akses Sistem:</label>
                 <select id="role_${u.id}" style="padding:2px; font-size:10px; width:100%;">
-                  <option value="koordinator" ${u.role==='koordinator'?'selected':''}>Koordinator</option>
-                  <option value="asisten_koordinator" ${u.role==='asisten_koordinator'?'selected':''}>Asisten Koordinator</option>
-                  <option value="staf_divisi" ${u.role==='staf_divisi'?'selected':''}>Staf Divisi/Bidang</option>
-                  <option value="analis" ${u.role==='analis'?'selected':''}>Tenaga Pendukung Analis (Setara Koordinator)</option>
-                  <option value="teknis" ${u.role==='teknis'?'selected':''}>Tenaga Pendukung Teknis (Setara Asisten Koordinator)</option>
-                  <option value="administrasi" ${u.role==='administrasi'?'selected':''}>Tenaga Pendukung Administrasi (Setara Staf Divisi/Bidang)</option>
-                  <option value="magang" ${u.role==='magang'?'selected':''}>Pemagang</option>
+                  <option value="user" ${u.role!=='superadmin'?'selected':''}>User</option>
                   <option value="superadmin" ${u.role==='superadmin'?'selected':''}>Super Admin</option>
                 </select>
               </div>
