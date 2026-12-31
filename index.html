@@ -600,16 +600,12 @@
     const MAX_RADIUS_KM = 1.2; // Radius presensi otomatis 1.2 km (1.200 meter). 
 
     const ROLE_LABELS = {
-      'koordinator': 'Koordinator',
-      'asisten_koordinator': 'Asisten Koordinator',
-      'staf_divisi': 'Staf Divisi/Bidang',
-      'analis': 'Tenaga Pendukung Analis (Setara Koordinator)',
-      'teknis': 'Tenaga Pendukung Teknis (Setara Asisten Koordinator)',
-      'administrasi': 'Tenaga Pendukung Administrasi (Setara Staf Divisi/Bidang)',
-      'superadmin': 'Super Admin',
-      'magang': 'Pemagang',
-      'supervisor': 'Supervisor'
+      'user': 'User',
+      'superadmin': 'Super Admin'
     };
+    function normalizeAccessRole(roleKey) {
+      return roleKey === 'superadmin' ? 'superadmin' : 'user';
+    }
 
     const SHIFT_DEFINITIONS = {
       S1: { start: '07:00', end: '15:00' },
@@ -707,7 +703,7 @@
     let dataExportSuperAdmin = [];
 
     function formatRoleLabel(roleKey) {
-      return ROLE_LABELS[roleKey] || roleKey || 'Pegawai';
+      return ROLE_LABELS[normalizeAccessRole(roleKey)] || 'User';
     }
 
     function hitungJarak(lat1, lon1, lat2, lon2) {
@@ -1934,7 +1930,7 @@
           }
 
           if (isSuperAdmin) {
-            if (selectedRole !== 'ALL' && pemohonProfile?.role !== selectedRole) return false;
+            if (selectedRole !== 'ALL' && normalizeAccessRole(pemohonProfile?.role) !== selectedRole) return false;
             return true;
           }
 
@@ -2549,7 +2545,7 @@
       }
 
       if (filterRole !== 'ALL') {
-        listUserIds = listUserIds.filter(id => usersMap[id]?.role === filterRole);
+        listUserIds = listUserIds.filter(id => normalizeAccessRole(usersMap[id]?.role) === filterRole);
       }
 
       const jumlahHari = new Date(tahun, bulan + 1, 0).getDate();
@@ -2781,7 +2777,7 @@
       latestLembur.forEach(req => {
         const uId = req.user_id;
         if (filterUser !== 'ALL' && uId !== filterUser) return;
-        if (filterRole !== 'ALL' && usersMap[uId]?.role !== filterRole) return;
+        if (filterRole !== 'ALL' && normalizeAccessRole(usersMap[uId]?.role) !== filterRole) return;
         const tglReq = bersihkanTanggal(req.date);
         if (!tglReq) return;
         const d = new Date(tglReq+'T00:00:00');
