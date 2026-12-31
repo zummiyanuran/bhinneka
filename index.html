@@ -480,7 +480,7 @@
           <input type="tel" id="adminNewPhone" placeholder="Nomor Telepon / WA">
           <input type="password" id="adminNewPassword" placeholder="Password (Min. 6 Karakter)">
           
-          <label style="font-size:11px;">Tingkatan / Jabatan:</label>
+          <label style="font-size:11px;">Role Akses Sistem:</label>
           <select id="adminNewRole">
             <option value="koordinator">Koordinator</option>
             <option value="asisten_koordinator">Asisten Koordinator</option>
@@ -492,9 +492,29 @@
             <option value="superadmin">Super Admin</option>
           </select>
 
-          <label style="font-size:11px;">Job Level:</label>
+          <label style="font-size:11px;">Posisi (Job Position):</label>
+          <select id="adminNewJobPosition">
+            <option value="">-- Pilih Posisi --</option>
+            <option value="Sekretaris Jenderal">Sekretaris Jenderal</option>
+            <option value="Koordinator">Koordinator</option>
+            <option value="Asisten Koordinator">Asisten Koordinator</option>
+            <option value="Staf Bidang/Divisi">Staf Bidang/Divisi</option>
+            <option value="Sekretaris Pimpinan">Sekretaris Pimpinan</option>
+            <option value="Sekretaris Komisioner">Sekretaris Komisioner</option>
+            <option value="Sekretaris Komisioner dan Sekjen">Sekretaris Komisioner dan Sekjen</option>
+            <option value="Tenaga Pendukung Administrasi">Tenaga Pendukung Administrasi</option>
+            <option value="Tenaga Pendukung Teknis">Tenaga Pendukung Teknis</option>
+            <option value="Resepsionis">Resepsionis</option>
+            <option value="Petugas Fotocopy">Petugas Fotocopy</option>
+            <option value="Petugas Kebersihan">Petugas Kebersihan</option>
+            <option value="Pengemudi">Pengemudi</option>
+            <option value="Kurir">Kurir</option>
+            <option value="Petugas Keamanan">Petugas Keamanan</option>
+          </select>
+
+          <label style="font-size:11px;">Tingkatan (Job Level):</label>
           <select id="adminNewJobLevel">
-            <option value="">-- Pilih Job Level --</option>
+            <option value="">-- Pilih Tingkatan --</option>
             <option value="Sekretaris Jenderal">Sekretaris Jenderal</option>
             <option value="Koordinator">Koordinator</option>
             <option value="Asisten Koordinator">Asisten Koordinator</option>
@@ -516,7 +536,7 @@
 
         <h4 style="margin:14px 0 6px;">Upload dan Update Data Pegawai Massal</h4>
         <div style="background:#f8fafc;padding:10px;border:1px solid #e2e8f0;border-radius:8px;text-align:left;margin-bottom:12px;">
-          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel dengan kolom Employee ID, Full Name, Organization, Job Position, Job Level, Join Date, Email, dan Approval Line. Email baru dibuatkan akun dengan password awal <b>123456</b>; email existing akan memperbarui data pegawai tanpa mengubah password atau ID akun.</small>
+          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel dengan kolom Employee ID, Full Name, Organization, Posisi (Job Position), Tingkatan (Job Level), Join Date, Email, dan Approval Line. Email baru dibuatkan akun dengan password awal <b>123456</b>; email existing akan memperbarui data pegawai tanpa mengubah password atau ID akun.</small>
           <input type="file" id="adminBulkUserFile" accept=".xlsx,.xls" style="font-size:11px;">
           <button type="button" class="btn-purple" id="adminBulkPreviewBtn" onclick="previewBulkUsers()">Periksa File dan Tampilkan Ringkasan</button>
           <div id="adminBulkPreview" style="font-size:11px;margin-top:8px;"></div>
@@ -2039,8 +2059,8 @@
           'Nama Lengkap': String(p.nama_lengkap || p.full_name || ''),
           'Alamat Email': String(p.email || ''),
           'Nomor Telepon / WA': String(p.phone_number || ''),
-          'Job Position': String(p.job_position || ''),
-          'Job Level': String(p.job_level || ''),
+          'Posisi (Job Position)': String(p.job_position || ''),
+          'Tingkatan (Job Level)': String(p.job_level || ''),
           'Unit Kerja / Divisi': String(p.unit_kerja || ''),
           'Atasan Langsung': names.get(p.supervisor_id) || '',
           'Tanggal Bergabung': String(p.tanggal_bergabung || ''),
@@ -2951,8 +2971,8 @@
           employee_id:String(get(r,['employeeid'])||'').trim(),
           full_name:String(get(r,['fullname','namalengkap'])||'').trim(),
           unit_kerja:String(get(r,['organization','unitkerja','unitkerjadivisi'])||'').trim(),
-          job_position:String(get(r,['jobposition','jabatan'])||'').trim(),
-          job_level:String(get(r,['joblevel','leveljabatan'])||'').trim(),
+          job_position:String(get(r,['jobposition','posisi','jabatan'])||'').trim(),
+          job_level:String(get(r,['joblevel','tingkatan','leveljabatan'])||'').trim(),
           tanggal_bergabung:bulkDate(get(r,['joindate','tanggalbergabung'])),
           email:String(get(r,['email','addressemail'])||'').trim().toLowerCase(),
           approval_line:String(get(r,['approvalline','atasanlangsung','approval'])||'').trim(),
@@ -3082,6 +3102,7 @@
     options: {
       data: {
         full_name: name,
+        job_position: document.getElementById('adminNewJobPosition').value || null,
         job_level: document.getElementById('adminNewJobLevel').value || null,
         phone_number: phone,
         role: role,
@@ -3103,6 +3124,7 @@
   document.getElementById('adminNewEmail').value = '';
   document.getElementById('adminNewPhone').value = '';
   document.getElementById('adminNewJobLevel').value = '';
+  document.getElementById('adminNewJobPosition').value = '';
   document.getElementById('adminNewPassword').value = '';
   document.getElementById('adminNewUnit').value = '';
   
