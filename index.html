@@ -373,9 +373,14 @@
           <div id="approvalRoleFilterBox" class="hidden">
             <label for="approvalRoleFilter" style="font-size:11px; font-weight:bold; margin-top:6px; display:block;">Filter Level Jabatan:</label>
             <select id="approvalRoleFilter" onchange="muatDaftarPersetujuan()">
-              <option value="ALL">Semua Role</option>
-              <option value="user">User</option>
-              <option value="superadmin">Super Admin</option>
+              <option value="ALL">Semua Tingkatan</option>
+              <option value="Sekretaris Jenderal">Sekretaris Jenderal</option>
+              <option value="Koordinator">Koordinator</option>
+              <option value="Asisten Koordinator">Asisten Koordinator</option>
+              <option value="Staf Bidang/Divisi">Staf Bidang/Divisi</option>
+              <option value="Staf Operasional">Staf Operasional</option>
+              <option value="Tenaga Pendukung">Tenaga Pendukung</option>
+              <option value="Pemagang">Pemagang</option>
             </select>
           </div>
         </div>
@@ -395,9 +400,14 @@
 
           <label for="adminFilterRole" style="font-size:11px; font-weight:bold; margin-top:6px; display:block;">Filter Level Jabatan:</label>
           <select id="adminFilterRole" onchange="muatRekapPresensiSuperAdmin()">
-            <option value="ALL">Semua Role</option>
-            <option value="user">User</option>
-            <option value="superadmin">Super Admin</option>
+            <option value="ALL">Semua Tingkatan</option>
+            <option value="Sekretaris Jenderal">Sekretaris Jenderal</option>
+            <option value="Koordinator">Koordinator</option>
+            <option value="Asisten Koordinator">Asisten Koordinator</option>
+            <option value="Staf Bidang/Divisi">Staf Bidang/Divisi</option>
+            <option value="Staf Operasional">Staf Operasional</option>
+            <option value="Tenaga Pendukung">Tenaga Pendukung</option>
+            <option value="Pemagang">Pemagang</option>
           </select>
 
           <label style="font-size:11px; font-weight:bold; margin-top:6px; display:block;">Filter Bulan & Tahun:</label>
@@ -1889,7 +1899,7 @@
       if (!isSuperAdmin && roleFilterEl) roleFilterEl.value = 'ALL';
 
       const selectedStatus = statusFilterEl?.value || 'Pending';
-      const selectedRole = isSuperAdmin ? (roleFilterEl?.value || 'ALL') : 'ALL';
+      const selectedLevel = isSuperAdmin ? (roleFilterEl?.value || 'ALL') : 'ALL';
       const searchKeyword = (searchInputEl?.value || '').trim().toLowerCase();
 
       list.innerHTML = "<small>Memuat data...</small>";
@@ -1931,7 +1941,7 @@
           }
 
           if (isSuperAdmin) {
-            if (selectedRole !== 'ALL' && normalizeAccessRole(pemohonProfile?.role) !== selectedRole) return false;
+            if (selectedLevel !== 'ALL' && String(pemohonProfile?.job_level || '').trim() !== selectedLevel) return false;
             return true;
           }
 
@@ -1942,7 +1952,7 @@
 
         if (filteredReqs.length === 0) {
           const statusLabel = selectedStatus === 'Pending' ? 'Menunggu Persetujuan' : selectedStatus;
-          const roleLabel = selectedRole !== 'ALL' ? ` untuk level jabatan ${formatRoleLabel(selectedRole)}` : '';
+          const roleLabel = selectedLevel !== 'ALL' ? ` untuk level jabatan ${selectedLevel}` : '';
           const scopeLabel = isSuperAdmin ? '' : ' dari bawahan langsung Anda';
           const searchLabel = searchKeyword ? ` yang cocok dengan pencarian "<b>${searchInputEl.value}</b>"` : '';
           list.innerHTML = `<small style='color:#64748b;'>Tidak ada pengajuan berstatus <b>${statusLabel}</b>${roleLabel}${scopeLabel}${searchLabel}.</small>`;
@@ -2501,7 +2511,7 @@
       container.innerHTML = "<small>Memuat rekap presensi...</small>";
 
       const filterUser = document.getElementById('adminFilterMagang').value;
-      const filterRole = document.getElementById('adminFilterRole').value;
+      const filterJobLevel = document.getElementById('adminFilterRole').value;
       const filterBulanVal = document.getElementById('adminFilterBulan').value; 
 
       let tahun, bulan;
@@ -2778,7 +2788,7 @@
       latestLembur.forEach(req => {
         const uId = req.user_id;
         if (filterUser !== 'ALL' && uId !== filterUser) return;
-        if (filterRole !== 'ALL' && normalizeAccessRole(usersMap[uId]?.role) !== filterRole) return;
+        if (filterJobLevel !== 'ALL' && String(usersMap[uId]?.job_level || '').trim() !== filterJobLevel) return;
         const tglReq = bersihkanTanggal(req.date);
         if (!tglReq) return;
         const d = new Date(tglReq+'T00:00:00');
