@@ -252,11 +252,11 @@
         <div class="time-container">
           <div id="boxJamMasuk">
             <label style="font-size:11px; display:block; margin-top:4px;">Jam Masuk:</label>
-            <input type="time" id="claimTimeMasuk" value="09:00">
+            <input type="text" inputmode="numeric" maxlength="5" pattern="(?:[01]\\d|2[0-3]):[0-5]\\d" placeholder="HH:MM" title="Gunakan format 24 jam, contoh 07:48 atau 16:00" id="claimTimeMasuk" value="09:00">
           </div>
           <div id="boxJamPulang" class="hidden">
             <label style="font-size:11px; display:block; margin-top:4px;">Jam Pulang:</label>
-            <input type="time" id="claimTimePulang" value="17:00">
+            <input type="text" inputmode="numeric" maxlength="5" pattern="(?:[01]\\d|2[0-3]):[0-5]\\d" placeholder="HH:MM" title="Gunakan format 24 jam, contoh 07:48 atau 16:00" id="claimTimePulang" value="17:00">
           </div>
         </div>
 
@@ -315,11 +315,11 @@
             <div class="time-container">
               <div>
                 <label style="font-size:10px; display:block;">Mulai:</label>
-                <input type="time" id="lemburPreStart" value="09:00">
+                <input type="text" inputmode="numeric" maxlength="5" pattern="(?:[01]\\d|2[0-3]):[0-5]\\d" placeholder="HH:MM" title="Gunakan format 24 jam, contoh 07:48 atau 16:00" id="lemburPreStart" value="09:00">
               </div>
               <div>
                 <label style="font-size:10px; display:block;">Selesai:</label>
-                <input type="time" id="lemburPreEnd" value="09:00">
+                <input type="text" inputmode="numeric" maxlength="5" pattern="(?:[01]\\d|2[0-3]):[0-5]\\d" placeholder="HH:MM" title="Gunakan format 24 jam, contoh 07:48 atau 16:00" id="lemburPreEnd" value="09:00">
               </div>
             </div>
           </div>
@@ -329,11 +329,11 @@
             <div class="time-container">
               <div>
                 <label style="font-size:10px; display:block;">Mulai:</label>
-                <input type="time" id="lemburPostStart" value="17:00">
+                <input type="text" inputmode="numeric" maxlength="5" pattern="(?:[01]\\d|2[0-3]):[0-5]\\d" placeholder="HH:MM" title="Gunakan format 24 jam, contoh 07:48 atau 16:00" id="lemburPostStart" value="17:00">
               </div>
               <div>
                 <label style="font-size:10px; display:block;">Selesai:</label>
-                <input type="time" id="lemburPostEnd" value="17:00">
+                <input type="text" inputmode="numeric" maxlength="5" pattern="(?:[01]\\d|2[0-3]):[0-5]\\d" placeholder="HH:MM" title="Gunakan format 24 jam, contoh 07:48 atau 16:00" id="lemburPostEnd" value="17:00">
               </div>
             </div>
           </div>
@@ -346,11 +346,11 @@
             <div class="time-container">
               <div>
                 <label style="font-size:10px; display:block;">Mulai:</label>
-                <input type="time" id="lemburLiburStart" value="09:00">
+                <input type="text" inputmode="numeric" maxlength="5" pattern="(?:[01]\\d|2[0-3]):[0-5]\\d" placeholder="HH:MM" title="Gunakan format 24 jam, contoh 07:48 atau 16:00" id="lemburLiburStart" value="09:00">
               </div>
               <div>
                 <label style="font-size:10px; display:block;">Selesai:</label>
-                <input type="time" id="lemburLiburEnd" value="17:00">
+                <input type="text" inputmode="numeric" maxlength="5" pattern="(?:[01]\\d|2[0-3]):[0-5]\\d" placeholder="HH:MM" title="Gunakan format 24 jam, contoh 07:48 atau 16:00" id="lemburLiburEnd" value="17:00">
               </div>
             </div>
           </div>
@@ -448,7 +448,7 @@
         <div style="background:#f8f5fb;border:1px solid #e8deef;padding:12px;border-radius:12px;">
           <label>Pilih Pegawai</label><select id="adminEditUserSelect"><option value="">-- Pilih Pegawai --</option></select>
           <label>Tanggal Presensi</label><input type="date" id="adminEditDate">
-          <div class="time-container"><div><label>Jam Masuk</label><input type="time" id="adminEditJamMasuk" value="09:00"></div><div><label>Jam Pulang</label><input type="time" id="adminEditJamPulang" value="17:00"></div></div>
+          <div class="time-container"><div><label>Jam Masuk</label><input type="text" inputmode="numeric" maxlength="5" pattern="(?:[01]\\d|2[0-3]):[0-5]\\d" placeholder="HH:MM" title="Gunakan format 24 jam, contoh 07:48 atau 16:00" id="adminEditJamMasuk" value="09:00"></div><div><label>Jam Pulang</label><input type="text" inputmode="numeric" maxlength="5" pattern="(?:[01]\\d|2[0-3]):[0-5]\\d" placeholder="HH:MM" title="Gunakan format 24 jam, contoh 07:48 atau 16:00" id="adminEditJamPulang" value="17:00"></div></div>
           <label>Catatan Lokasi / Alasan Edit</label><input type="text" id="adminEditLokasi" value="Penyesuaian presensi oleh Super Admin">
           <button class="btn-secondary" style="margin-top:8px;" onclick="superAdminUpdatePresensi()">Simpan Perubahan Kehadiran</button>
           <div id="adminAttendanceEditStatus" role="status" style="margin-top:8px;"></div>
