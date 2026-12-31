@@ -136,6 +136,16 @@
       <div id="userRoleBadge" class="role-badge">Jabatan: -</div>
       <div id="userUnitBadge" class="unit-badge">Unit: Umum</div>
 
+      <div id="superAdminModeBar" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;">
+        <button type="button" id="modeUserBtn" onclick="setSuperAdminMode('user')">Mode Saya</button>
+        <button type="button" id="modeAdminBtn" onclick="setSuperAdminMode('admin')">Mode Super Admin</button>
+      </div>
+      <div id="adminWorkspaceNav" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+        <button type="button" onclick="switchAdminPage('overtime')">Pengajuan Lembur</button>
+        <button type="button" onclick="switchAdminPage('attendance')">Kehadiran</button>
+        <button type="button" onclick="switchAdminPage('leave')">Cuti</button>
+        <button type="button" onclick="switchAdminPage('management')">Manajemen & Pengaturan</button>
+      </div>
       <!-- TAB NAVIGASI -->
       <div class="nav-tabs">
         <button id="tabAbsenBtn" class="active" onclick="switchTab('absen')">Presensi</button>
@@ -392,6 +402,9 @@
         <div id="approvalList" style="max-height:250px; overflow-y:auto;"></div>
       </div>
 
+      <section id="adminPageOvertime" class="hidden"><h3>Pengajuan Lembur Seluruh Pegawai</h3><input id="adminOvertimeSearch" placeholder="Cari pegawai..." oninput="renderAdminWorkspace('overtime')"><select id="adminOvertimeStatus" onchange="renderAdminWorkspace('overtime')"><option value="ALL">Semua status</option><option>Pending</option><option>Disetujui</option><option>Ditolak</option><option>Dibatalkan</option></select><button onclick="loadAdminWorkspace('overtime')">Muat Ulang</button><div id="adminOvertimeList"></div></section>
+      <section id="adminPageAttendance" class="hidden"><h3>Kehadiran Seluruh Pegawai</h3><input id="adminAttendanceMonth" type="month" onchange="loadAdminWorkspace('attendance')"><input id="adminAttendanceSearch" placeholder="Cari pegawai..." oninput="renderAdminWorkspace('attendance')"><button onclick="loadAdminWorkspace('attendance')">Muat Ulang</button><div id="adminAttendanceList"></div></section>
+      <section id="adminPageLeave" class="hidden"><h3>Cuti Seluruh Pegawai</h3><input id="adminLeaveSearch" placeholder="Cari pegawai..." oninput="renderAdminWorkspace('leave')"><select id="adminLeaveStatus" onchange="renderAdminWorkspace('leave')"><option value="ALL">Semua status</option><option>Pending</option><option>Disetujui</option><option>Ditolak</option><option>Dibatalkan</option></select><button onclick="loadAdminWorkspace('leave')">Muat Ulang</button><div id="adminLeaveList"></div></section>
       <!-- TAB KHUSUS SUPER ADMIN -->
       <div id="tabAdmin" class="hidden">
         <h4 style="margin-bottom:8px;">Rekap Presensi & Lembur (Super Admin)</h4>
@@ -933,6 +946,54 @@
       location.reload();
     }
 
+    let superAdminMode = 'user';
+    let adminWorkspaceCache = { profiles: [], requests: [], attendances: [] };
+    function setSuperAdminMode(mode) {
+      if (userProfile?.role !== 'superadmin') return;
+      superAdminMode = mode === 'admin' ? 'admin' : 'user';
+      document.getElementById('superAdminModeBar').classList.remove('hidden');
+      document.querySelector('.nav-tabs').classList.toggle('hidden', superAdminMode === 'admin');
+      document.getElementById('adminWorkspaceNav').classList.toggle('hidden', superAdminMode !== 'admin');
+      const personalIds=['tabAbsen','tabRekapSaya','tabShift','tabAjukanPresensi','tabCuti','tabLembur','tabTukarShift','tabApprove','tabRekan','tabProfil'];
+      personalIds.forEach(id=>document.getElementById(id)?.classList.toggle('hidden',superAdminMode==='admin'));
+      ['adminPageOvertime','adminPageAttendance','adminPageLeave','tabAdmin'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
+      if(superAdminMode==='user') switchTab('absen'); else switchAdminPage('overtime');
+      document.getElementById('modeUserBtn').classList.toggle('active',superAdminMode==='user');
+      document.getElementById('modeAdminBtn').classList.toggle('active',superAdminMode==='admin');
+    }
+    function switchAdminPage(page) {
+      if(userProfile?.role!=='superadmin'||superAdminMode!=='admin') return;
+      ['overtime','attendance','leave'].forEach(k=>document.getElementById('adminPage'+k[0].toUpperCase()+k.slice(1)).classList.toggle('hidden',k!==page));
+      document.getElementById('tabAdmin').classList.toggle('hidden',page!=='management');
+      if(page==='management'){muatMenuSuperAdmin();muatRekapPresensiSuperAdmin();muatJadwalShiftSuperAdmin();}
+      else loadAdminWorkspace(page);
+    }
+    async function loadAdminWorkspace(kind) {
+      if(userProfile?.role!=='superadmin') return;
+      try {
+        const [p,a,r]=await Promise.all([
+          supabaseClient.from('profiles').select('id,nama_lengkap,full_name,email,employee_id,unit_kerja,job_position,job_level'),
+          kind==='attendance'?supabaseClient.from('attendances').select('id,user_id,jam_masuk,tipe,status,alamat,created_at').order('created_at',{ascending:false}).limit(5000):Promise.resolve({data:[],error:null}),
+          kind==='attendance'?Promise.resolve({data:[],error:null}):supabaseClient.from('requests').select('id,user_id,type,shift_choice,date,end_date,leave_days,status,description,created_at,cancelled_at,cancellation_reason').eq('type',kind==='leave'?'cuti':'lembur').order('created_at',{ascending:false}).limit(3000)
+        ]);
+        if(p.error||a.error||r.error) throw p.error||a.error||r.error;
+        adminWorkspaceCache={profiles:p.data||[],requests:r.data||[],attendances:a.data||[]};
+        renderAdminWorkspace(kind);
+      } catch(e){alert('Gagal memuat data: '+(e.message||e));}
+    }
+    function renderAdminWorkspace(kind) {
+      const byId=Object.fromEntries(adminWorkspaceCache.profiles.map(p=>[p.id,p]));
+      const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      if(kind==='attendance'){
+        const q=(document.getElementById('adminAttendanceSearch').value||'').toLowerCase(),m=document.getElementById('adminAttendanceMonth').value||'';
+        const rows=adminWorkspaceCache.attendances.filter(a=>(!m||String(a.created_at).slice(0,7)===m)&&(!q||JSON.stringify(byId[a.user_id]||{}).toLowerCase().includes(q)));
+        document.getElementById('adminAttendanceList').innerHTML=rows.map(a=>{const p=byId[a.user_id]||{};return '<article><b>'+esc(p.nama_lengkap||p.full_name||p.email)+'</b><br>'+esc(p.unit_kerja)+' | '+esc(a.tipe)+' | '+esc(a.jam_masuk)+' | '+esc(a.status)+'<br>'+esc(a.created_at)+' · '+esc(a.alamat)+'</article>';}).join('')||'Tidak ada data.';
+        return;
+      }
+      const leave=kind==='leave',q=(document.getElementById(leave?'adminLeaveSearch':'adminOvertimeSearch').value||'').toLowerCase(),st=document.getElementById(leave?'adminLeaveStatus':'adminOvertimeStatus').value;
+      const rows=adminWorkspaceCache.requests.filter(r=>(st==='ALL'||r.status===st)&&JSON.stringify(byId[r.user_id]||{}).toLowerCase().includes(q));
+      document.getElementById(leave?'adminLeaveList':'adminOvertimeList').innerHTML=rows.map(r=>{const p=byId[r.user_id]||{};return '<article><b>'+esc(p.nama_lengkap||p.full_name||p.email)+'</b><br>'+esc(p.unit_kerja)+' | '+esc(r.shift_choice||r.type)+'<br>'+esc(r.date)+(r.end_date?' s.d. '+esc(r.end_date):'')+' | '+esc(r.leave_days??'')+' hari kerja<br><b>'+esc(r.status)+'</b><br>'+esc(r.description)+'</article>';}).join('')||'Tidak ada pengajuan.';
+    }
     function switchTab(tabName) {
       ['absen', 'rekapSaya', 'shift', 'ajukanAbsen', 'cuti', 'lembur', 'tukarShift', 'approve', 'admin', 'rekan', 'profil'].forEach(t => {
         const el = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
@@ -1498,6 +1559,8 @@
         }
 
         if (role === 'superadmin') {
+          document.getElementById('superAdminModeBar').classList.remove('hidden');
+          setSuperAdminMode('user');
           document.getElementById('tabAdminBtn').classList.remove('hidden');
         } else {
           document.getElementById('tabAdminBtn').classList.add('hidden');
