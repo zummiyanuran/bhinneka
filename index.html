@@ -444,14 +444,6 @@
         <div style="display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px;"><button class="btn-excel" onclick="exportToExcel()">Export Excel Presensi</button><button class="btn-pdf" onclick="exportToPDF()">Export PDF Presensi</button><button class="btn-excel" style="background:#0284c7;" onclick="exportLemburToExcel()">Export Excel Lembur</button></div>
         <div id="adminAttendanceList" class="admin-record-list"></div>
         <hr style="margin:18px 0;border:0;border-top:1px solid #e8deef;">
-        <h3>Jadwal Shift Seluruh Pegawai</h3>
-        <div style="background:#eff6ff;border:1px solid #bfdbfe;padding:12px;border-radius:12px;margin-bottom:12px;">
-          <label for="adminShiftUser" style="font-size:12px;font-weight:700;">Filter Pengguna</label>
-          <select id="adminShiftUser" onchange="muatJadwalShiftSuperAdmin()"><option value="ALL">Semua Pengguna</option></select>
-          <small style="display:block;margin-top:7px;color:#475569;">Perubahan shift yang disetujui dapat diedit langsung oleh Super Admin. Shift standar dan hari libur tetap ditampilkan.</small>
-        </div>
-        <div id="adminShiftSchedule" style="max-height:420px;overflow:auto;text-align:left;" aria-live="polite"></div>
-        <hr style="margin:18px 0;border:0;border-top:1px solid #e8deef;">
         <h3>Edit Kehadiran Pegawai</h3>
         <div style="background:#f8f5fb;border:1px solid #e8deef;padding:12px;border-radius:12px;">
           <label>Pilih Pegawai</label><select id="adminEditUserSelect"><option value="">-- Pilih Pegawai --</option></select>
@@ -1020,7 +1012,6 @@
         if(p.error||a.error||r.error||shifts.error) throw p.error||a.error||r.error||shifts.error;
         adminWorkspaceCache={profiles:p.data||[],requests:r.data||[],attendances:a.data||[],shiftRequests:shifts.data||[]};
         renderAdminWorkspace(kind);
-        if(kind==='attendance') await muatJadwalShiftSuperAdmin();
       } catch(e){alert('Gagal memuat data: '+(e.message||e));}
     }
     function toggleAdminAttendanceDetail(id,button) {
@@ -1042,7 +1033,6 @@
     }
     async function refreshAdminAttendanceAndShift() {
       await loadAdminWorkspace('attendance');
-      await muatJadwalShiftSuperAdmin();
     }
     function renderAdminWorkspace(kind) {
       const byId=Object.fromEntries(adminWorkspaceCache.profiles.map(p=>[p.id,p]));
@@ -1130,7 +1120,7 @@
       if (tabName === 'lembur') { evaluasiOpsiLembur(); muatRiwayatLembur(); }
       if (tabName === 'tukarShift') muatRiwayatShift();
       if (tabName === 'approve') muatDaftarPersetujuan();
-      if (tabName === 'admin') { muatMenuSuperAdmin(); muatRekapPresensiSuperAdmin(); muatJadwalShiftSuperAdmin(); }
+      if (tabName === 'admin') { muatMenuSuperAdmin(); muatRekapPresensiSuperAdmin(); }
     }
 
     const klaimDalamProses = new Set();
@@ -2262,8 +2252,7 @@
         notice.textContent = statusDiv.textContent = 'Status berhasil diubah menjadi ' + statusBaru;
         await Promise.all([muatProfil(),muatDaftarPersetujuan(),segarkanDataShift()]);
         if (userProfile?.role === 'superadmin') {
-          await muatJadwalShiftSuperAdmin();
-          if (typeof adminWorkspacePage !== 'undefined' && ['leave','overtime'].includes(adminWorkspacePage)) await loadAdminWorkspace(adminWorkspacePage);
+          if (typeof adminWorkspacePage !== 'undefined' && ['attendance','leave','overtime'].includes(adminWorkspacePage)) await loadAdminWorkspace(adminWorkspacePage);
         }
       } catch(err) {
         notice.textContent = statusDiv.textContent = 'Periksa kembali status pengajuan: ' + (err.message || err);
@@ -2531,79 +2520,8 @@
         if(error)throw error;
         if(!data)throw new Error('Data shift tidak berubah. Periksa izin akses atau status pengajuan.');
         alert('Shift berhasil diperbarui.');
-        await muatJadwalShiftSuperAdmin();
+        await refreshAdminAttendanceAndShift();
       } catch(err) { alert('Gagal mengubah shift: '+(err.message||err)); }
-    }
-    async function muatJadwalShiftSuperAdmin() {
-      const container = document.getElementById('adminShiftSchedule');
-      if (userProfile?.role !== 'superadmin') {
-        container.textContent = 'Fitur ini hanya tersedia bagi Super Admin.';
-        return;
-      }
-      const monthValue = document.getElementById('adminAttendanceMonth').value || formatTanggalLokal(new Date()).slice(0, 7);
-      const selectedUser = document.getElementById('adminShiftUser').value;
-      const [year, month] = monthValue.split('-').map(Number);
-      if (!year || !month || month < 1 || month > 12) {
-        container.textContent = 'Silakan pilih bulan yang valid.';
-        return;
-      }
-      container.textContent = 'Memuat jadwal shift pengguna...';
-      const startDate = monthValue + '-01';
-      const endDate = year + '-' + String(month + 1 > 12 ? 1 : month + 1).padStart(2, '0') + '-01';
-      const nextYear = month === 12 ? year + 1 : year;
-      const dateEnd = nextYear + endDate.slice(4);
-      const profilesQuery = supabaseClient.from('profiles').select('*');
-      const requestsQuery = supabaseClient.from('requests').select('id,user_id,date,type,status,shift_choice,description,created_at')
-        .eq('type', 'shift').gte('date', startDate).lt('date', dateEnd);
-      const [profilesResult, requestsResult] = await Promise.all([profilesQuery, requestsQuery]);
-      if (profilesResult.error || requestsResult.error) {
-        container.textContent = 'Gagal memuat jadwal: ' + (profilesResult.error?.message || requestsResult.error?.message);
-        return;
-      }
-      let holidays = [];
-      try {
-        const resp = await fetch(`https://dayoffapi.vercel.app/api?month=${month}&year=${year}`);
-        if (resp.ok) {
-          const holidayData = await resp.json();
-          if (Array.isArray(holidayData)) holidays = holidayData.filter(item => item.is_holiday).map(item => item.holiday_date);
-        }
-      } catch (err) { console.warn('Data hari libur belum tersedia', err); }
-      const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch =>
-        ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-      const employees = (profilesResult.data || [])
-        .filter(p => selectedUser === 'ALL' || p.id === selectedUser)
-        .sort((a, b) => (a.nama_lengkap || a.full_name || '').localeCompare(b.nama_lengkap || b.full_name || '', 'id'));
-      const requests = requestsResult.data || [];
-      const reqMap = new Map();
-      requests.forEach(req => {
-        const key = req.user_id + '|' + String(req.date || '').slice(0, 10);
-        if (!reqMap.has(key)) reqMap.set(key, []);
-        reqMap.get(key).push(req);
-      });
-      const numberOfDays = new Date(year, month, 0).getDate();
-      let rows = '';
-      employees.forEach(employee => {
-        for (let day = 1; day <= numberOfDays; day++) {
-          const dt = new Date(year, month - 1, day);
-          const date = formatTanggalLokal(dt);
-          const off = dt.getDay() === 0 || dt.getDay() === 6 || holidays.includes(date);
-          const allRequests = reqMap.get(employee.id + '|' + date) || [];
-          const approved = allRequests.filter(req => req.status === 'Disetujui').sort((a,b) => (b.created_at || '').localeCompare(a.created_at || ''))[0];
-          const pending = allRequests.some(req => req.status === 'Pending');
-          const shift = approved ? (approved.shift_choice || 'Shift disetujui') : off ? 'Day Off (00.00 - 00.00)' : 'Shift FT (09.00 - 17.00)';
-          const status = approved ? 'Disetujui' : pending ? 'Menunggu persetujuan' : off ? 'Libur' : 'Shift standar';
-          rows += `<tr><td style="padding:6px;border-bottom:1px solid #e2e8f0;white-space:nowrap;">${escapeHtml(dt.toLocaleDateString('id-ID',{day:'2-digit',month:'short'}))}</td>
-            <td style="padding:6px;border-bottom:1px solid #e2e8f0;">${escapeHtml(employee.nama_lengkap || employee.full_name || 'Pengguna')}<small style="display:block;color:#64748b;">${escapeHtml(employee.unit_kerja || 'Umum')}</small></td>
-            <td style="padding:6px;border-bottom:1px solid #e2e8f0;">${escapeHtml(shift)}</td>
-            <td style="padding:6px;border-bottom:1px solid #e2e8f0;">${escapeHtml(status)}${pending && approved ? '<small style="display:block;color:#b45309;">Ada pengajuan baru tertunda</small>' : ''}${approved?.id ? '<button type="button" style="display:block;width:auto;margin:5px 0 0;padding:5px 8px;font-size:11px;" onclick="editAdminShift(&quot;'+escapeHtml(approved.id)+'&quot;,&quot;'+escapeHtml(approved.shift_choice||'')+'&quot;)">Edit Shift</button>' : ''}</td></tr>`;
-        }
-      });
-      container.innerHTML = employees.length
-        ? `<small style="display:block; margin-bottom:6px; color:#475569;">${employees.length} pengguna · ${numberOfDays} hari · ${monthValue}</small>
-          <table style="width:100%;border-collapse:collapse;font-size:11px;text-align:left;">
-            <thead><tr style="background:#e0f2fe;position:sticky;top:0;"><th style="padding:6px;">Tanggal</th><th style="padding:6px;">Pengguna</th><th style="padding:6px;">Jadwal Shift</th><th style="padding:6px;">Status</th></tr></thead>
-            <tbody>${rows}</tbody></table>`
-        : '<small>Tidak ada pengguna yang sesuai dengan filter.</small>';
     }
 
     async function ambilSemua(tabel, filter = q => q) {
