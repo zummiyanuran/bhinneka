@@ -86,6 +86,7 @@ Deno.serve(async (req) => {
         role,
         unit_kerja: unit,
         job_position: position,
+        job_level: String(row.job_level || "").trim() || null,
         employee_id: String(row.employee_id || "").trim() || null,
         tanggal_bergabung: String(row.tanggal_bergabung || "").trim() || null,
       };
@@ -114,6 +115,7 @@ Deno.serve(async (req) => {
           role,
           unit_kerja: unit,
           job_position: position,
+          job_level: metadata.job_level,
           employee_id: metadata.employee_id,
           tanggal_bergabung: metadata.tanggal_bergabung,
         }).eq("id", authResult.user.id);
