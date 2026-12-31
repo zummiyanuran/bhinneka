@@ -2371,10 +2371,13 @@
           });
 
           return `
-            <div class="list-item user-card-item" data-name="${namaUser.toLowerCase()}">
-              <b>${namaUser}</b>
-              
-              <div style="margin-top:4px;">
+            <details class="list-item user-card-item" data-name="${namaUser.toLowerCase()}" data-search="${[namaUser,u.email||'',u.unit_kerja||'',u.job_position||u.posisi||''].join(' ').toLowerCase()}" style="margin-bottom:9px;border:1px solid #e2d8eb;border-radius:12px;padding:0;background:#fff;">
+              <summary style="cursor:pointer;list-style:none;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                <span style="min-width:0;"><b style="display:block;color:#43205f;">${namaUser}</b><small style="display:block;color:#64748b;margin-top:3px;">${u.job_position || u.posisi || 'Posisi belum diisi'} · ${u.unit_kerja || 'Umum'}${u.email ? ' · '+u.email : ''}</small></span>
+                <span style="flex-shrink:0;color:#60358a;font-size:12px;font-weight:700;">Pengaturan ▾</span>
+              </summary>
+              <div style="padding:0 14px 14px;border-top:1px solid #eee8f3;">
+              <div style="margin-top:12px;">
                 <label style="font-size:10px; display:block;">Role Akses Sistem:</label>
                 <select id="role_${u.id}" style="padding:2px; font-size:10px; width:100%;">
                   <option value="user" ${u.role!=='superadmin'?'selected':''}>User</option>
@@ -2391,7 +2394,8 @@
                 <div style="flex:1;">
                   <label style="font-size:10px; display:block;">Cuti Tahunan (CT):</label>
                   <input type="number" id="saldoTahunan_${u.id}" value="${u.saldo_cuti_tahunan !== undefined ? u.saldo_cuti_tahunan : 0}" min="0" style="padding:2px; font-size:10px;">
-                </div>
+                  </div>
+            </details>
                 <div style="flex:1;">
                   <label style="font-size:10px; display:block;">Cuti Kompensasi (CKOMP):</label>
                   <input type="number" id="saldo_${u.id}" value="${u.saldo_cuti_kompensasi || 0}" min="0" style="padding:2px; font-size:10px;">
@@ -2516,14 +2520,9 @@
     function filterUserAdminList() {
       const keyword = document.getElementById('adminSearchUser').value.toLowerCase().trim();
       const items = document.querySelectorAll('.user-card-item');
-
       items.forEach(item => {
-        const name = item.getAttribute('data-name');
-        if (name.includes(keyword)) {
-          item.style.display = "block";
-        } else {
-          item.style.display = "none";
-        }
+        const searchable = (item.getAttribute('data-search') || item.getAttribute('data-name') || '').toLowerCase();
+        item.style.display = searchable.includes(keyword) ? '' : 'none';
       });
     }
 
