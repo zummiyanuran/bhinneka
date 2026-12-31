@@ -573,6 +573,34 @@
       'supervisor': 'Supervisor'
     };
 
+    const SHIFT_DEFINITIONS = {
+      S1: { start: '07:00', end: '15:00' },
+      PG: { start: '07:00', end: '15:00' },
+      SG: { start: '15:00', end: '23:00' },
+      MM: { start: '23:00', end: '07:00' },
+      NS1: { start: '10:00', end: '18:00' },
+      NS2: { start: '14:00', end: '22:00' },
+      S2: { start: '09:00', end: '17:00' }
+    };
+    function detailShift(choice) {
+      const value = String(choice || '').trim();
+      if (/^day\s*off/i.test(value)) return 'Day Off (00.00 - 00.00)';
+      const code = value.replace(/^shift\s+/i, '').match(/\b(S1|PG|SG|MM|NS1|NS2|S2)\b/i)?.[1]?.toUpperCase();
+      if (code && SHIFT_DEFINITIONS[code]) {
+        const shift = SHIFT_DEFINITIONS[code];
+        return code + ' (' + shift.start.replace(':','.') + ' - ' + shift.end.replace(':','.') + ')';
+      }
+      if (value.includes('Kegiatan di Luar Kantor')) return 'Kegiatan di Luar Kantor (09.00 - 17.00)';
+      if (value.includes('WFH FT')) return 'WFH FT (09.00 - 17.00)';
+      if (value.includes('WFH EM') || value.includes('EM')) return 'WFH EM (08.00 - 16.00)';
+      return 'FT (09.00 - 17.00)';
+    }
+    function waktuShift(choice) {
+      const label = detailShift(choice);
+      const match = label.match(/\((\d{2}\.\d{2})\s*-\s*(\d{2}\.\d{2})\)/);
+      return match ? match[1].replace('.',':') + ' - ' + match[2].replace('.',':') + ' (' + label.split(' ')[0] + ')' : label;
+    }
+
     let currentUser = null;
     let userProfile = null;
     let userAttendances = [];
@@ -1202,10 +1230,11 @@
 
       if (reqShiftHariIni) {
         const detailTeks = reqShiftHariIni.shift_choice || reqShiftHariIni.description || '';
-        if (detailTeks.includes('Kegiatan di Luar Kantor')) jamShiftText = "09:00 - 17:00 (Kegiatan di Luar Kantor)";
-        else if (detailTeks.includes('WFH FT')) jamShiftText = "09:00 - 17:00 (WFH FT)";
-        else if (detailTeks.includes('WFH EM')) jamShiftText = "08:00 - 16:00 (WFH EM)";
-        else if (detailTeks.includes('EM') || detailTeks.includes('08.00')) jamShiftText = "08:00 - 16:00 (EM)";
+        jamShiftText = waktuShift(detailTeks);
+        if (/^Day\s*Off/i.test(detailTeks)) {
+          display.innerHTML = '⏰ Shift Hari Ini: <span style="color:#dc2626;">Day Off (00.00 - 00.00)</span>';
+          return;
+        }
       }
 
       display.innerHTML = `⏰ Shift Hari Ini: <b>${jamShiftText}</b>`;
@@ -1276,13 +1305,8 @@
           const detailTeks = reqShiftHariIni.shift_choice || reqShiftHariIni.description || '';
           
           if (stShift === 'Disetujui') {
-            if (detailTeks.includes('Kegiatan di Luar Kantor')) shiftWaktuText = "09:00 - 17:00 (Kegiatan di Luar Kantor)";
-            else if (detailTeks.includes('WFH FT')) shiftWaktuText = "09:00 - 17:00 (WFH FT)";
-            else if (detailTeks.includes('WFH EM')) shiftWaktuText = "08:00 - 16:00 (WFH EM)";
-            else if (detailTeks.includes('EM') || detailTeks.includes('08.00')) shiftWaktuText = "08:00 - 16:00 (EM)";
-            else shiftWaktuText = "09:00 - 17:00 (FT)";
-            
-            statusKeterangan += `<br><span class="status-badge-info badge-approved">🔄 Shift Diubah (${shiftWaktuText})</span>`;
+            shiftWaktuText = waktuShift(detailTeks);
+            statusKeterangan += `<br><span class="status-badge-info badge-approved">🔄 ${/^Day\s*Off/i.test(detailTeks) ? 'Day Off disetujui' : 'Shift Diubah (' + shiftWaktuText + ')'}</span>`;
           } else if (stShift === 'Pending') {
             statusKeterangan += `<br><span class="status-badge-info badge-pending">🔄 Pengajuan Shift (Pending)</span>`;
           }
@@ -1307,7 +1331,7 @@
           }
         }
 
-        if (isWeekend || isHariLibur) {
+        if ((isWeekend || isHariLibur) && !/^Day\s*Off/i.test(reqShiftHariIni?.shift_choice || '')) {
           html += `
             <div class="shift-card shift-off">
               <b>${opsiTgl}</b>: <span style="color:#dc2626; font-weight:bold;">Day Off (00.00 - 00.00)</span>
