@@ -192,7 +192,7 @@
         <button id="tabTukarShiftBtn" onclick="switchTab('tukarShift')">Tukar Shift</button>
 
         <button id="tabApproveBtn" class="hidden" onclick="switchTab('approve')" style="background:#f59e0b; color:white;">Persetujuan</button>
-        <button id="tabAdminBtn" class="hidden" onclick="switchTab('admin')" style="background:#8b5cf6; color:white;">Super Admin</button>
+        
 
         <button id="tabRekanBtn" onclick="switchTab('rekan')">Rekan</button>
         <button id="tabProfilBtn" onclick="switchTab('profil')">Profil</button>
@@ -1687,9 +1687,9 @@
         if (role === 'superadmin') {
           document.getElementById('superAdminModeBar').classList.remove('hidden');
           setSuperAdminMode('user');
-          document.getElementById('tabAdminBtn').classList.remove('hidden');
+          document.getElementById('tabAdminBtn')?.classList.add('hidden');
         } else {
-          document.getElementById('tabAdminBtn').classList.add('hidden');
+          document.getElementById('tabAdminBtn')?.classList.add('hidden');
         }
         
         if (data.avatar_url && data.avatar_url.trim() !== "") {
