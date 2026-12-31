@@ -2510,25 +2510,33 @@
 
     async function editAdminShift(requestId,currentValue) {
       if (userProfile?.role !== 'superadmin') return alert('Akses khusus Super Admin.');
-      const options = ['FT','EM','WFH FT','WFH EM','Kegiatan Luar Kantor','Day Off'];
-      const current = String(currentValue || 'FT').trim();
-      const known = options.includes(current);
+      const options = [
+        'FT (09.00 - 17.00)',
+        'EM (08.00 - 16.00)',
+        'WFH FT (09.00 - 17.00)',
+        'WFH EM (08.00 - 16.00)',
+        'Kegiatan Luar Kantor (09.00 - 17.00)',
+        'S1 (07.00 - 15.00)',
+        'PG (07.00 - 15.00)',
+        'SG (15.00 - 23.00)',
+        'MM (23.00 - 07.00)',
+        'NS1 (10.00 - 18.00)',
+        'NS2 (14.00 - 22.00)',
+        'S2 (09.00 - 17.00)',
+        'Day Off (00.00 - 00.00)'
+      ];
+      const current = String(currentValue || 'FT (09.00 - 17.00)').trim().replace(/^Shift\\s+/i,'');
       const overlay = document.createElement('div');
       overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(24,16,35,.48);display:flex;align-items:center;justify-content:center;padding:18px;';
       const panel = document.createElement('div');
       panel.style.cssText = 'width:min(100%,440px);background:#fff;border-radius:16px;padding:22px;box-shadow:0 18px 55px rgba(0,0,0,.22);';
       panel.innerHTML = `
         <h3 style="margin:0 0 8px;color:#43205f;">Ubah Jadwal Shift</h3>
-        <p style="margin:0 0 14px;color:#64748b;">Pilih jadwal shift baru untuk tanggal ini.</p>
-        <label for="adminShiftSelect" style="display:block;font-weight:600;margin-bottom:7px;">Jenis shift</label>
-        <select id="adminShiftSelect" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:white;">
+        <p style="margin:0 0 14px;color:#64748b;">Pilih salah satu jadwal shift yang tersedia.</p>
+        <label for="adminShiftSelect" style="display:block;font-weight:600;margin-bottom:7px;">Jadwal shift</label>
+        <select id="adminShiftSelect" style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:white;">
           ${options.map(v => `<option value="${v}">${v}</option>`).join('')}
-          <option value="__custom">Shift khusus...</option>
         </select>
-        <div id="adminShiftCustomWrap" style="display:none;margin-top:12px;">
-          <label for="adminShiftCustom" style="display:block;font-weight:600;margin-bottom:7px;">Nama shift dan jam</label>
-          <input id="adminShiftCustom" type="text" maxlength="120" placeholder="Contoh: Shift Khusus (10.00 - 18.00)" style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;">
-        </div>
         <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
           <button type="button" id="adminShiftCancel" style="padding:10px 17px;border:0;border-radius:9px;background:#eee8f3;color:#43205f;font-weight:600;cursor:pointer;">Batal</button>
           <button type="button" id="adminShiftSave" style="padding:10px 17px;border:0;border-radius:9px;background:#60358a;color:white;font-weight:600;cursor:pointer;">Simpan</button>
@@ -2536,22 +2544,11 @@
       overlay.appendChild(panel);
       document.body.appendChild(overlay);
       const select = panel.querySelector('#adminShiftSelect');
-      const customWrap = panel.querySelector('#adminShiftCustomWrap');
-      const customInput = panel.querySelector('#adminShiftCustom');
-      if (known) select.value = current;
-      else { select.value = '__custom'; customWrap.style.display = 'block'; customInput.value = current; }
-      select.addEventListener('change', () => {
-        customWrap.style.display = select.value === '__custom' ? 'block' : 'none';
-        if (select.value === '__custom') customInput.focus();
-      });
+      const matching = options.find(v => v.toLowerCase() === current.toLowerCase());
+      select.value = matching || options[0];
       const next = await new Promise(resolve => {
         panel.querySelector('#adminShiftCancel').addEventListener('click', () => { overlay.remove(); resolve(null); });
-        panel.querySelector('#adminShiftSave').addEventListener('click', () => {
-          const value = select.value === '__custom' ? customInput.value.trim() : select.value;
-          if (!value) { alert('Nama shift khusus tidak boleh kosong.'); customInput.focus(); return; }
-          overlay.remove();
-          resolve(value);
-        });
+        panel.querySelector('#adminShiftSave').addEventListener('click', () => { const value = select.value; overlay.remove(); resolve(value); });
         overlay.addEventListener('click', event => {
           if (event.target === overlay) { overlay.remove(); resolve(null); }
         });
