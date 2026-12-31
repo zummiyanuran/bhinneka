@@ -975,13 +975,33 @@
     }
 
     async function login() {
-      const email = document.getElementById('email').value.trim();
-      const password = document.getElementById('password').value;
+      const emailInput = document.getElementById('email');
+      const passwordInput = document.getElementById('password');
       const status = document.getElementById('status');
-      status.innerText = "Memverifikasi...";
-      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-      if (error) status.innerHTML = `<span style='color:red'>${error.message}</span>`;
-      else location.reload();
+      const button = document.querySelector('#authSection button[onclick="login()"]');
+      const email = emailInput?.value.trim() || '';
+      const password = passwordInput?.value || '';
+      if (!email || !password) {
+        status.textContent = 'Masukkan email dan password terlebih dahulu.';
+        return;
+      }
+      if (button) button.disabled = true;
+      status.style.color = '#60358b';
+      status.textContent = 'Menghubungkan ke server dan memverifikasi akun...';
+      try {
+        if (!supabaseClient?.auth?.signInWithPassword) throw new Error('Layanan autentikasi belum siap. Muat ulang halaman dan coba kembali.');
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        if (!data?.session) throw new Error('Login belum menghasilkan sesi. Silakan coba kembali.');
+        status.style.color = '#15803d';
+        status.textContent = 'Login berhasil. Membuka BHINNEKA...';
+        location.reload();
+      } catch (error) {
+        console.error('BHINNEKA login error:', error);
+        status.style.color = '#b91c1c';
+        status.textContent = 'Login gagal: ' + (error?.message || 'Terjadi gangguan koneksi. Periksa internet lalu coba lagi.');
+        if (button) button.disabled = false;
+      }
     }
 
     async function logout() {
