@@ -247,8 +247,11 @@
           <option value="CKTN">CKTN (Cuti Menjalankan Kewajiban Terhadap Negara)</option>
         </select>
 
-        <label style="font-size:11px; display:block; text-align:left; margin-top:4px;">Pilih Tanggal Cuti:</label>
-        <input type="date" id="reqDate">
+        <label style="font-size:11px; display:block; text-align:left; margin-top:4px;">Tanggal Mulai Cuti:</label>
+        <input type="date" id="reqDate" onchange="hitungRentangCuti()">
+        <label style="font-size:11px; display:block; text-align:left; margin-top:4px;">Tanggal Selesai Cuti:</label>
+        <input type="date" id="reqEndDate" onchange="hitungRentangCuti()">
+        <small id="cutiRangeInfo" style="display:block;text-align:left;color:#64748b;margin:4px 0;">Pilih tanggal mulai dan selesai. Perhitungan termasuk kedua tanggal.</small>
         <textarea id="reqDesc" placeholder="Tuliskan keterangan / alasan pengambilan cuti..." rows="3"></textarea>
         <button class="btn-warning" onclick="kirimPengajuan('cuti')">Kirim Pengajuan Cuti</button>
 
@@ -1561,6 +1564,18 @@
       }
     }
 
+    function hitungRentangCuti() {
+      const mulai = document.getElementById('reqDate')?.value;
+      const selesai = document.getElementById('reqEndDate')?.value;
+      const info = document.getElementById('cutiRangeInfo');
+      if (!info) return 0;
+      if (!mulai || !selesai) { info.textContent = 'Pilih tanggal mulai dan selesai. Perhitungan termasuk kedua tanggal.'; return 0; }
+      if (selesai < mulai) { info.textContent = 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.'; return 0; }
+      const hari = Math.floor((Date.parse(selesai + 'T00:00:00Z') - Date.parse(mulai + 'T00:00:00Z')) / 86400000) + 1;
+      info.textContent = 'Durasi pengajuan: ' + hari + ' hari kalender (termasuk tanggal mulai dan selesai).';
+      return hari;
+    }
+
     async function kirimPengajuan(jenisType) {
       const status = document.getElementById('status');
       let selectedDate = '';
@@ -1569,26 +1584,24 @@
 
       if (jenisType === 'cuti') {
         selectedDate = document.getElementById('reqDate').value;
+        const endDate = document.getElementById('reqEndDate').value;
+        const leaveDays = hitungRentangCuti();
         desc = document.getElementById('reqDesc').value.trim();
         shiftChoice = document.getElementById('cutiTypeSelect').value;
 
+        if (!selectedDate || !endDate) return status.innerHTML = "<span style='color:red'>Tanggal mulai dan selesai cuti wajib diisi.</span>";
+        if (endDate < selectedDate) return status.innerHTML = "<span style='color:red'>Tanggal selesai tidak boleh lebih awal dari tanggal mulai.</span>";
         if (shiftChoice === 'CT') {
           const saldoT = userProfile?.saldo_cuti_tahunan !== undefined ? userProfile.saldo_cuti_tahunan : 0;
-          if (saldoT < 1) {
-            return status.innerHTML = "<span style='color:red'>Saldo Cuti Tahunan Anda 0 Hari. Pengajuan tidak dapat dikirim!</span>";
-          }
+          if (Number(saldoT) < leaveDays) return status.innerHTML = '<span style="color:red">Saldo Cuti Tahunan tidak mencukupi. Dibutuhkan ' + leaveDays + ' hari, saldo ' + saldoT + ' hari.</span>'; 
         }
         if (shiftChoice === 'CB') {
           const saldoCB = Number(userProfile?.saldo_cuti_besar || 0);
-          if (saldoCB < 1) {
-            return status.innerHTML = "<span style='color:red'>Saldo Cuti Besar Anda tidak mencukupi. Pengajuan tidak dapat dikirim!</span>";
-          }
+          if (saldoCB < leaveDays) return status.innerHTML = '<span style="color:red">Saldo Cuti Besar tidak mencukupi. Dibutuhkan ' + leaveDays + ' hari, saldo ' + saldoCB + ' hari.</span>'; 
         }
         if (shiftChoice === 'CKOMP') {
           const saldoK = userProfile?.saldo_cuti_kompensasi || 0;
-          if (saldoK < 1) {
-            return status.innerHTML = "<span style='color:red'>Saldo Cuti Kompensasi Anda 0 Hari. Pengajuan tidak dapat dikirim!</span>";
-          }
+          if (Number(saldoK) < leaveDays) return status.innerHTML = '<span style="color:red">Saldo Cuti Kompensasi tidak mencukupi. Dibutuhkan ' + leaveDays + ' hari, saldo ' + saldoK + ' hari.</span>'; 
         }
       } else if (jenisType === 'lembur') {
         selectedDate = document.getElementById('lemburReqDate').value;
@@ -1696,7 +1709,7 @@
 
       status.innerText = "Mengirim pengajuan...";
       let fullDescription = `[Tanggal: ${selectedDate}] ${desc}`;
-      if (jenisType === 'cuti') fullDescription = `[Tanggal: ${selectedDate}] Jenis: ${shiftChoice} - ${desc}`;
+      if (jenisType === 'cuti') fullDescription = '[Tanggal: ' + selectedDate + ' s.d. ' + document.getElementById('reqEndDate').value + '] Durasi: ' + hitungRentangCuti() + ' hari kalender. Jenis: ' + shiftChoice + ' - ' + desc;
       if (jenisType === 'lembur') fullDescription = `[Tanggal: ${selectedDate}] Lembur (${shiftChoice}) - ${desc}`;
       if (jenisType === 'shift') fullDescription = `[Tanggal: ${selectedDate}] Perubahan ke ${shiftChoice} - ${desc}`;
       if (jenisType === 'claim_absen') fullDescription = `[Tanggal: ${selectedDate}] Klaim Absen ${shiftChoice} - ${desc}`;
@@ -1707,6 +1720,8 @@
         shift_choice: shiftChoice,
         description: fullDescription,
         date: selectedDate,
+        end_date: jenisType === 'cuti' ? document.getElementById('reqEndDate').value : selectedDate,
+        leave_days: jenisType === 'cuti' ? hitungRentangCuti() : 1,
         status: 'Pending'
       }]);
 
@@ -1715,6 +1730,9 @@
         status.innerHTML = "<span style='color:green'>Pengajuan berhasil dikirim!</span>";
         if (jenisType === 'cuti') {
           document.getElementById('reqDesc').value = "";
+          document.getElementById('reqDate').value = "";
+          document.getElementById('reqEndDate').value = "";
+          hitungRentangCuti();
           await muatRiwayatCuti();
         } else if (jenisType === 'lembur') {
           document.getElementById('lemburReqDesc').value = "";
