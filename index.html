@@ -1519,7 +1519,19 @@
     }
 
     async function muatProfil() {
-      const { data } = await supabaseClient.from('profiles').select('*').eq('id', currentUser.id).single();
+      let { data, error } = await supabaseClient.from('profiles').select('*').eq('id', currentUser.id).maybeSingle();
+      // Fallback aman bila profil tidak ditemukan lewat ID, misalnya data profil lama memakai email sebagai kunci pencarian.
+      if (!data && currentUser?.email) {
+        const fallback = await supabaseClient.from('profiles').select('*').ilike('email', currentUser.email).maybeSingle();
+        data = fallback.data;
+        error = fallback.error || error;
+      }
+      if (!data) {
+        console.error('BHINNEKA gagal memuat profil:', error);
+        const status = document.getElementById('status');
+        if (status) status.textContent = 'Akun berhasil dikenali, tetapi data profil belum dapat dimuat. Hubungi administrator atau muat ulang halaman.';
+        return;
+      }
       if (data) {
         userProfile = data;
         const nama = data.nama_lengkap || data.full_name || currentUser.email;
