@@ -1564,15 +1564,40 @@
       }
     }
 
-    function hitungRentangCuti() {
+    let cacheHariLiburCuti = new Set();
+    let bulanHariLiburCuti = new Set();
+    async function hitungRentangCuti() {
       const mulai = document.getElementById('reqDate')?.value;
       const selesai = document.getElementById('reqEndDate')?.value;
       const info = document.getElementById('cutiRangeInfo');
       if (!info) return 0;
-      if (!mulai || !selesai) { info.textContent = 'Pilih tanggal mulai dan selesai. Perhitungan termasuk kedua tanggal.'; return 0; }
+      if (!mulai || !selesai) { info.textContent = 'Pilih tanggal mulai dan selesai. Sabtu, Minggu, dan tanggal merah tidak dihitung.'; return 0; }
       if (selesai < mulai) { info.textContent = 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.'; return 0; }
-      const hari = Math.floor((Date.parse(selesai + 'T00:00:00Z') - Date.parse(mulai + 'T00:00:00Z')) / 86400000) + 1;
-      info.textContent = 'Durasi pengajuan: ' + hari + ' hari kalender (termasuk tanggal mulai dan selesai).';
+      info.textContent = 'Menghitung hari kerja...';
+      const start = new Date(mulai + 'T00:00:00Z');
+      const end = new Date(selesai + 'T00:00:00Z');
+      const months = [];
+      let cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+      while (cursor <= end) {
+        const key = cursor.getUTCFullYear() + '-' + (cursor.getUTCMonth() + 1);
+        if (!bulanHariLiburCuti.has(key)) {
+          try {
+            const res = await fetch('https://dayoffapi.vercel.app/api?month=' + (cursor.getUTCMonth() + 1) + '&year=' + cursor.getUTCFullYear());
+            if (!res.ok) throw new Error('API libur tidak tersedia');
+            const data = await res.json();
+            if (Array.isArray(data)) data.filter(x => x.is_holiday).forEach(x => cacheHariLiburCuti.add(String(x.holiday_date).slice(0,10)));
+            bulanHariLiburCuti.add(key);
+          } catch (e) { info.textContent = 'Data tanggal merah gagal dimuat. Coba lagi sebelum mengirim pengajuan.'; return 0; }
+        }
+        cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+      }
+      let hari = 0;
+      for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+        const day = d.getUTCDay();
+        const iso = d.toISOString().slice(0,10);
+        if (day !== 0 && day !== 6 && !cacheHariLiburCuti.has(iso)) hari++;
+      }
+      info.textContent = 'Durasi pengajuan: ' + hari + ' hari kerja. Sabtu, Minggu, dan tanggal merah tidak dihitung.';
       return hari;
     }
 
@@ -1585,7 +1610,7 @@
       if (jenisType === 'cuti') {
         selectedDate = document.getElementById('reqDate').value;
         const endDate = document.getElementById('reqEndDate').value;
-        const leaveDays = hitungRentangCuti();
+        const leaveDays = await hitungRentangCuti();
         desc = document.getElementById('reqDesc').value.trim();
         shiftChoice = document.getElementById('cutiTypeSelect').value;
 
@@ -1709,7 +1734,7 @@
 
       status.innerText = "Mengirim pengajuan...";
       let fullDescription = `[Tanggal: ${selectedDate}] ${desc}`;
-      if (jenisType === 'cuti') fullDescription = '[Tanggal: ' + selectedDate + ' s.d. ' + document.getElementById('reqEndDate').value + '] Durasi: ' + hitungRentangCuti() + ' hari kalender. Jenis: ' + shiftChoice + ' - ' + desc;
+      if (jenisType === 'cuti') fullDescription = '[Tanggal: ' + selectedDate + ' s.d. ' + document.getElementById('reqEndDate').value + '] Durasi: ' + leaveDays + ' hari kerja. Jenis: ' + shiftChoice + ' - ' + desc;
       if (jenisType === 'lembur') fullDescription = `[Tanggal: ${selectedDate}] Lembur (${shiftChoice}) - ${desc}`;
       if (jenisType === 'shift') fullDescription = `[Tanggal: ${selectedDate}] Perubahan ke ${shiftChoice} - ${desc}`;
       if (jenisType === 'claim_absen') fullDescription = `[Tanggal: ${selectedDate}] Klaim Absen ${shiftChoice} - ${desc}`;
@@ -1721,7 +1746,7 @@
         description: fullDescription,
         date: selectedDate,
         end_date: jenisType === 'cuti' ? document.getElementById('reqEndDate').value : selectedDate,
-        leave_days: jenisType === 'cuti' ? hitungRentangCuti() : 1,
+        leave_days: jenisType === 'cuti' ? leaveDays : 1,
         status: 'Pending'
       }]);
 
