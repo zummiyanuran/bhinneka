@@ -623,9 +623,20 @@
         <div class="admin-toolbar"><input id="adminLeaveSearch" placeholder="Cari nama atau unit..." oninput="renderAdminWorkspace('leave')"><select id="adminLeaveStatus" onchange="renderAdminWorkspace('leave')"><option value="ALL">Semua status</option><option>Pending</option><option>Disetujui</option><option>Ditolak</option><option>Dibatalkan</option></select><button onclick="loadAdminWorkspace('leave')">Muat Ulang</button></div>
         <div id="adminLeaveList" class="admin-record-list"></div>
       </section>
-      <!-- TAB KHUSUS SUPER ADMIN -->
+      <!-- EMPLOYEE DIRECTORY -->
       <section id="adminPageEmployees" class="admin-page hidden">
-      <div id="tabAdmin">
+        <h3>Employee Directory</h3>
+        <p style="margin:-6px 0 16px;color:#6b5c76;font-size:13px;">Pilih pegawai untuk membuka profil dan pengaturan akun individual.</p>
+        <div class="admin-toolbar" style="grid-template-columns:minmax(0,1fr) minmax(150px,220px) minmax(150px,220px);">
+          <input type="search" id="adminSearchUser" placeholder="Cari nama, email, atau Employee ID..." oninput="filterUserAdminList()">
+          <select id="adminDirectoryUnitFilter" aria-label="Filter unit kerja" onchange="filterUserAdminList()"><option value="">Semua unit kerja</option></select>
+          <select id="adminDirectoryPositionFilter" aria-label="Filter posisi" onchange="filterUserAdminList()"><option value="">Semua posisi</option></select>
+        </div>
+        <div id="adminDirectoryLoadStatus" class="admin-record-meta" role="status" style="margin:0 0 10px;">Memuat data pegawai...</div>
+        <div id="adminUserList" aria-live="polite"></div>
+        <details style="margin-top:22px;padding:14px;border:1px solid #e8deef;border-radius:12px;background:#faf7fc;">
+          <summary style="cursor:pointer;font-weight:700;color:#4a315e;">Administrasi akun dan pengelolaan massal</summary>
+                <div id="tabAdmin">
         <h4 style="margin-bottom:8px;">Manajemen Akun Baru</h4>
         <div style="background:#f8fafc; padding:10px; border-radius:8px; text-align:left; margin-bottom:12px;">
           <input type="text" id="adminNewName" placeholder="Nama Lengkap">
@@ -704,14 +715,8 @@
         </div>
 
         <!-- TAB SUPER ADMIN: KELOLA AKUN -->
-        <h4 style="margin-bottom:6px;">Kelola Akun, Saldo Cuti, Offboard & Password</h4>
-        
-        <button id="adminExportEmployees" class="btn-secondary" style="margin-bottom:8px;" onclick="exportDataKepegawaian()">📥 Ekspor Data Kepegawaian (Excel)</button>
-        <small style="display:block;margin-bottom:8px;color:#64748b;">Unduh seluruh profil terdaftar. Dokumen berisi data pribadi; gunakan hanya untuk keperluan kedinasan.</small>
-        <input type="text" id="adminSearchUser" placeholder="🔍 Cari nama pengguna..." onkeyup="filterUserAdminList()" style="margin-bottom:8px;">
-        
-        <div id="adminUserList" aria-live="polite"></div>
-      </div>
+
+        </details>
       </section>
 
       <!-- TAB 7: DIREKTORI REKAN -->
@@ -2569,6 +2574,22 @@
         }
 
         window.adminEmployeesCache = users;
+        const unitFilter = document.getElementById('adminDirectoryUnitFilter');
+        const positionFilter = document.getElementById('adminDirectoryPositionFilter');
+        const selectedUnit = unitFilter?.value || '';
+        const selectedPosition = positionFilter?.value || '';
+        if (unitFilter) {
+          const units = [...new Set(users.map(u => String(u.unit_kerja || '').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+          unitFilter.innerHTML = '<option value="">Semua unit kerja</option>' + units.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');
+          unitFilter.value = units.includes(selectedUnit) ? selectedUnit : '';
+        }
+        if (positionFilter) {
+          const positions = [...new Set(users.map(u => String(u.job_position || u.posisi || '').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+          positionFilter.innerHTML = '<option value="">Semua posisi</option>' + positions.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');
+          positionFilter.value = positions.includes(selectedPosition) ? selectedPosition : '';
+        }
+        const loadStatus = document.getElementById('adminDirectoryLoadStatus');
+        if (loadStatus) loadStatus.textContent = users.length + ' pegawai ditemukan';
         userListContainer.innerHTML = `
           <div class="employee-directory-summary">
             <div><strong>${users.length}</strong><span>Total pegawai terdaftar</span></div>
@@ -2584,7 +2605,7 @@
               const email=esc(u.email||'-');
               const employeeId=esc(u.employee_id||'ID belum diisi');
               const search=esc([u.nama_lengkap,u.full_name,u.email,u.employee_id,u.unit_kerja,u.job_position,u.job_level].filter(Boolean).join(' ').toLowerCase());
-              return `<button type="button" class="employee-directory-row user-card-item" data-search="${search}" onclick="openEmployeeDetail('${id}')">
+              return `<button type="button" class="employee-directory-row user-card-item" data-unit="${unit}" data-position="${position}" data-search="${search}" onclick="openEmployeeDetail('${id}')">
                 <span class="employee-directory-avatar">${esc((u.nama_lengkap||u.full_name||'P').trim().charAt(0).toUpperCase())}</span>
                 <span class="employee-directory-main"><b>${name}</b><small>${position} · ${unit}</small><small>${email} · ${employeeId}</small></span>
                 <span class="employee-directory-action">Pengaturan <span aria-hidden="true">›</span></span>
@@ -2597,6 +2618,8 @@
         if (search && search.value) filterUserAdminList();
       } catch (err) {
         console.error('Gagal memuat direktori pegawai:', err);
+        const loadStatus = document.getElementById('adminDirectoryLoadStatus');
+        if (loadStatus) loadStatus.textContent = 'Gagal memuat data pegawai: ' + (err.message || err);
         if (userListContainer) userListContainer.innerHTML =
           '<div class="admin-record"><b style="color:#b91c1c;">Direktori pegawai gagal dimuat.</b><div class="admin-record-meta">' + esc(err.message || err) + '</div><button type="button" onclick="muatMenuSuperAdmin()">Coba Muat Ulang</button></div>';
       }
@@ -2733,11 +2756,14 @@
     }
 
     function filterUserAdminList() {
-      const keyword = document.getElementById('adminSearchUser').value.toLowerCase().trim();
-      const items = document.querySelectorAll('.user-card-item');
-      items.forEach(item => {
-        const searchable = (item.getAttribute('data-search') || item.getAttribute('data-name') || '').toLowerCase();
-        item.style.display = searchable.includes(keyword) ? '' : 'none';
+      const keyword = (document.getElementById('adminSearchUser')?.value || '').toLowerCase().trim();
+      const unit = document.getElementById('adminDirectoryUnitFilter')?.value || '';
+      const position = document.getElementById('adminDirectoryPositionFilter')?.value || '';
+      document.querySelectorAll('#adminUserList .user-card-item').forEach(item => {
+        const searchable = (item.getAttribute('data-search') || '').toLowerCase();
+        const matchesUnit = !unit || item.dataset.unit === unit;
+        const matchesPosition = !position || item.dataset.position === position;
+        item.style.display = searchable.includes(keyword) && matchesUnit && matchesPosition ? '' : 'none';
       });
     }
 
