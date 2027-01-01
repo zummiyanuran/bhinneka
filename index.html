@@ -4314,6 +4314,7 @@
 
     function renderRekanList(data) {
       const list = document.getElementById('rekanList');
+      const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
       if (data && data.length > 0) {
         list.innerHTML = data.map((r,index) => {
           const namaRekan = r.nama_lengkap || r.full_name || 'Pegawai';
