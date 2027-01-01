@@ -332,6 +332,22 @@
     .guide-step p{margin:0;color:#74697d;font-size:12px;line-height:1.6}
     .guide-note{margin-top:14px;padding:12px 14px;border-left:3px solid #d59b38;background:#fff8e9;color:#77531e;font-size:12px;line-height:1.6}
     @media(max-width:600px){.guide-dialog{padding:16px;border-radius:16px}.guide-header h3{font-size:18px}}
+    .tutorial-coach{position:fixed;z-index:10010;left:50%;bottom:22px;transform:translateX(-50%);width:min(520px,calc(100vw - 28px));box-sizing:border-box;padding:18px 20px 15px;border:1px solid #e6d9ef;border-radius:18px;background:#fff;box-shadow:0 18px 60px rgba(31,18,43,.28);text-align:left}
+    .tutorial-coach[hidden]{display:none}
+    .tutorial-coach-top{display:flex;justify-content:space-between;align-items:center;color:#8b6ba5;font-size:10px;font-weight:900;letter-spacing:1px}
+    .tutorial-coach-top button{border:0;background:#f3edf7;color:#58377a;border-radius:9px;width:30px;height:30px;font-size:18px;cursor:pointer}
+    .tutorial-coach h3{margin:10px 0 6px;color:#3f2857;font-size:18px}
+    .tutorial-coach p{margin:0;color:#6f6479;font-size:13px;line-height:1.6}
+    .tutorial-progress{height:5px;background:#eee7f3;border-radius:9px;overflow:hidden;margin:15px 0 12px}
+    .tutorial-progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,#60358b,#c45a9d);transition:width .25s}
+    .tutorial-coach-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .tutorial-coach-actions button{margin:0;padding:9px 14px;border-radius:10px;font-size:12px;font-weight:800}
+    .tutorial-coach-actions .tutorial-skip{background:#f4f0f6;color:#6d5d78}
+    .tutorial-coach-actions #tutorialNextBtn{background:#60358b;color:#fff}
+    .tutorial-spotlight{position:relative!important;z-index:10005!important;box-shadow:0 0 0 4px #ffc857,0 0 0 9999px rgba(20,13,29,.62)!important;border-radius:11px!important;scroll-margin:110px}
+    .tutorial-spotlight:focus{outline:0}
+    body.tutorial-active{overflow-x:hidden}
+    @media(max-width:600px){.tutorial-coach{bottom:10px;padding:15px;border-radius:15px}.tutorial-coach h3{font-size:16px}.tutorial-coach p{font-size:12px}}
   </style>
 </head>
 <body>
@@ -406,25 +422,13 @@
         <button id="tabProfilBtn" onclick="switchTab('profil')">Profil</button>
       </div>
 
-      <button type="button" class="guide-launcher" onclick="bukaPanduan()">📘 Panduan Penggunaan BHINNEKA</button>
-      <div id="guideOverlay" class="guide-overlay" hidden onclick="if(event.target===this)tutupPanduan()">
-        <section class="guide-dialog" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
-          <div class="guide-header">
-            <div><h3 id="guideTitle">Panduan Penggunaan BHINNEKA</h3><p>Panduan singkat bagi pegawai untuk menggunakan fitur BHINNEKA.</p></div>
-            <button type="button" class="guide-close" onclick="tutupPanduan()" aria-label="Tutup panduan">×</button>
-          </div>
-          <div class="guide-intro">Gunakan menu navigasi untuk membuka layanan. Pastikan data profil, posisi, unit kerja, dan jadwal Anda sudah sesuai.</div>
-          <div class="guide-step"><span class="guide-step-num">1</span><div><b>Presensi masuk dan pulang</b><p>Buka menu Presensi. Periksa tanggal dan shift hari ini, lalu gunakan Clockin saat mulai bekerja dan Clockout saat selesai bekerja. Izinkan akses lokasi jika diminta.</p></div></div>
-          <div class="guide-step"><span class="guide-step-num">2</span><div><b>Rekap dan riwayat pribadi</b><p>Menu Rekap Saya menampilkan ringkasan presensi. Menu Riwayat Saya digunakan untuk melihat riwayat aktivitas dan pengajuan yang tersedia.</p></div></div>
-          <div class="guide-step"><span class="guide-step-num">3</span><div><b>Jadwal shift</b><p>Buka Jadwal Shift untuk memeriksa jadwal kerja yang telah ditetapkan. Pastikan tanggal yang dipilih sudah benar.</p></div></div>
-          <div class="guide-step"><span class="guide-step-num">4</span><div><b>Klaim presensi</b><p>Jika ada presensi yang terlewat atau perlu dikoreksi, buka Klaim Presensi. Isi tanggal dan keterangan secara jelas, lalu kirim pengajuan.</p></div></div>
-          <div class="guide-step"><span class="guide-step-num">5</span><div><b>Pengajuan cuti</b><p>Buka Cuti, pilih jenis cuti, tanggal mulai dan selesai, serta isi alasan. Periksa saldo sebelum mengajukan. Pilihan dengan saldo tidak mencukupi akan dinonaktifkan.</p></div></div>
-          <div class="guide-step"><span class="guide-step-num">6</span><div><b>Pengajuan lembur</b><p>Buka Lembur, isi tanggal, waktu, dan keterangan pekerjaan lembur. Periksa kembali rincian sebelum mengirim.</p></div></div>
-          <div class="guide-step"><span class="guide-step-num">7</span><div><b>Tukar shift</b><p>Buka Tukar Shift, pilih jadwal yang ingin ditukar dan rekan atau jadwal pengganti sesuai pilihan yang tersedia. Periksa kembali detail sebelum mengirim.</p></div></div>
-          <div class="guide-step"><span class="guide-step-num">8</span><div><b>Persetujuan dan rekan kerja</b><p>Menu Persetujuan menampilkan pengajuan yang menjadi kewenangan Anda. Menu Rekan menampilkan informasi rekan kerja dan bagan susunan per unit kerja.</p></div></div>
-          <div class="guide-step"><span class="guide-step-num">9</span><div><b>Profil</b><p>Buka Profil untuk memeriksa data diri, posisi, unit kerja, atasan, dan informasi saldo yang ditampilkan.</p></div></div>
-          <div class="guide-note">Tips: isi pengajuan dengan lengkap dan benar. Jika data profil atau jadwal tidak sesuai, hubungi atasan atau pengelola BHINNEKA.</div>
-        </section>
+      <button type="button" class="guide-launcher" id="guideLauncher" onclick="bukaPanduan()">🧭 Mulai Tutorial Interaktif</button>
+      <div id="tutorialCoach" class="tutorial-coach" hidden role="dialog" aria-live="polite" aria-label="Panduan interaktif">
+        <div class="tutorial-coach-top"><span id="tutorialStepCount">LANGKAH 1</span><button type="button" onclick="tutupPanduan()" aria-label="Akhiri tutorial">×</button></div>
+        <h3 id="tutorialStepTitle">Selamat datang di BHINNEKA</h3>
+        <p id="tutorialStepText">Kita akan mengenal fitur BHINNEKA bersama-sama.</p>
+        <div class="tutorial-progress"><span id="tutorialProgressBar"></span></div>
+        <div class="tutorial-coach-actions"><button type="button" class="tutorial-skip" onclick="tutupPanduan()">Akhiri tutorial</button><button type="button" id="tutorialNextBtn" onclick="lanjutTutorial()">Lanjut</button></div>
       </div>
 
       <!-- TAB 1: PRESENSI -->
@@ -1503,15 +1507,83 @@
         return '<article class="admin-record"><div class="admin-record-head"><div><div class="admin-record-name">'+esc(name)+'</div><div class="admin-record-meta">'+esc(p.job_position||'Posisi belum diisi')+' · '+esc(p.unit_kerja||'-')+'</div></div><span class="admin-status">'+esc(r.status||'-')+'</span></div><div class="admin-record-meta">'+esc(leave?'Jenis cuti: ':'Jenis lembur: ')+esc(r.shift_choice||r.type||'-')+'</div><div class="admin-record-meta">'+esc(r.date||'-')+(r.end_date?' s.d. '+esc(r.end_date):'')+(leave?' · '+esc(r.leave_days??'-')+' hari kerja':'')+'</div>'+(r.description?'<div class="admin-record-detail">'+esc(r.description)+'</div>':'')+actionButtons+'</article>';
       }).join('')||'<div class="admin-record">Tidak ada pengajuan untuk filter ini.</div>';
     }
-    function bukaPanduan() {
-      const overlay=document.getElementById('guideOverlay');
-      if(overlay)overlay.hidden=false;
+    const tutorialSteps = [
+      {target:'#tabAbsenBtn',title:'Menu Presensi',text:'Klik menu Presensi untuk kembali ke halaman utama kehadiran. Selama tutorial, kita hanya melihat fungsi tombol dan tidak akan mengirim presensi sungguhan.',click:true},
+      {target:'#btnMasuk',title:'Tombol Clockin',text:'Tombol ini digunakan saat mulai bekerja. Klik Lanjut saja saat tutorial, jangan klik Clockin agar tidak tercatat sebagai presensi sungguhan.'},
+      {target:'#btnPulang',title:'Tombol Clockout',text:'Tombol ini digunakan saat selesai bekerja. Sama seperti Clockin, jangan tekan tombol ini selama tutorial.'},
+      {target:'#saldoTahunanDisplay',title:'Ringkasan saldo cuti',text:'Bagian ini memperlihatkan saldo cuti tahunan, cuti kompensasi, dan cuti besar yang tersedia.'},
+      {target:'#tabRekapSayaBtn',title:'Rekap Saya',text:'Klik menu Rekap Saya untuk melihat ringkasan presensi dan lembur pribadi.',click:true},
+      {target:'#rekapSayaBulan',title:'Pilih periode rekap',text:'Gunakan pilihan bulan untuk melihat rekap pada periode yang ingin diperiksa.'},
+      {target:'#tabRiwayatSayaBtn',title:'Riwayat Saya',text:'Klik menu Riwayat Saya untuk melihat catatan aktivitas dan pengajuan.',click:true},
+      {target:'#riwayatSayaJenis',title:'Pilih jenis riwayat',text:'Pilih jenis riwayat yang ingin dilihat, misalnya presensi, cuti, lembur, klaim presensi, tukar shift, atau saldo cuti.'},
+      {target:'#tabShiftBtn',title:'Jadwal Shift',text:'Klik menu Jadwal Shift untuk melihat jadwal kerja dan presensi bulanan.',click:true},
+      {target:'#monthPicker',title:'Periode jadwal',text:'Pilih bulan dan tahun untuk memeriksa jadwal shift pada periode tersebut.'},
+      {target:'#tabAjukanAbsenBtn',title:'Klaim Presensi',text:'Klik menu Klaim Presensi jika ada catatan kehadiran yang perlu diajukan atau dikoreksi.',click:true},
+      {target:'#claimReqDate',title:'Tanggal klaim presensi',text:'Pilih tanggal kehadiran yang ingin diklaim. Setelah itu tentukan jenis Clockin atau Clockout dan isi jam yang benar.'},
+      {target:'#claimReqDesc',title:'Alasan klaim presensi',text:'Jelaskan alasan pengajuan dengan ringkas dan jelas. Tombol kirim berada di bawah formulir. Jangan kirim data contoh saat tutorial.'},
+      {target:'#tabCutiBtn',title:'Pengajuan Cuti',text:'Klik menu Cuti untuk membuka formulir pengajuan cuti.',click:true},
+      {target:'#cutiTypeSelect',title:'Pilih jenis cuti',text:'Pilih jenis cuti yang sesuai. Pilihan cuti dengan saldo nol akan dinonaktifkan oleh sistem.'},
+      {target:'#reqDate',title:'Tanggal cuti',text:'Tentukan tanggal mulai dan tanggal selesai. Sistem akan membantu menghitung rentang hari cuti sesuai ketentuan.'},
+      {target:'#reqDesc',title:'Alasan cuti',text:'Isi alasan atau keterangan cuti. Periksa kembali tanggal dan jenis cuti sebelum mengirim pengajuan.'},
+      {target:'#tabLemburBtn',title:'Pengajuan Lembur',text:'Klik menu Lembur untuk mengajukan pekerjaan lembur.',click:true},
+      {target:'#lemburReqDate',title:'Tanggal lembur',text:'Pilih tanggal pelaksanaan lembur. Pilihan waktu yang tersedia menyesuaikan hari dan ketentuan lembur.'},
+      {target:'#tabTukarShiftBtn',title:'Tukar atau perubahan shift',text:'Klik menu Tukar Shift untuk mengajukan perubahan jadwal kerja.',click:true},
+      {target:'#shiftReqDate',title:'Tanggal perubahan shift',text:'Pilih tanggal jadwal yang ingin diajukan perubahannya.'},
+      {target:'#shiftChoice',title:'Pilih shift baru',text:'Pilih shift yang diajukan. Pilihan termasuk FT, EM, WFH, kegiatan luar kantor, dan Day Off sesuai opsi yang tersedia.'},
+      {target:'#tabRekanBtn',title:'Rekan kerja',text:'Klik menu Rekan untuk melihat direktori rekan kerja.',click:true},
+      {target:'#toggleOrgChartBtn',title:'Bagan susunan unit kerja',text:'Klik tombol ini untuk membuka bagan hubungan atasan dan anggota berdasarkan Approval Line. Kamu juga bisa memilih unit kerja.'},
+      {target:'#tabProfilBtn',title:'Profil pegawai',text:'Klik menu Profil untuk memeriksa informasi kepegawaian, kontak, saldo cuti, dan memperbarui informasi pribadi.',click:true},
+      {target:'#profileHeaderName',title:'Selesai menjelajahi BHINNEKA',text:'Itu dia tur singkat BHINNEKA. Kamu bisa mengakhiri tutorial kapan saja dan mencoba fitur yang sudah dikenalkan. Ingat, tutorial tidak mengirim atau mengubah pengajuan apa pun.'}
+    ];
+    let tutorialIndex=-1;
+    let tutorialTarget=null;
+    function bersihkanSorotanTutorial(){
+      if(tutorialTarget){tutorialTarget.classList.remove('tutorial-spotlight');tutorialTarget=null;}
     }
-    function tutupPanduan() {
-      const overlay=document.getElementById('guideOverlay');
-      if(overlay)overlay.hidden=true;
+    function bukaPanduan(){
+      if(userProfile?.role==='superadmin'){document.getElementById('guideLauncher')?.classList.add('hidden');return;}
+      tutorialIndex=0;
+      document.body.classList.add('tutorial-active');
+      document.getElementById('tutorialCoach').hidden=false;
+      tampilkanLangkahTutorial();
     }
-    document.addEventListener('keydown',event=>{if(event.key==='Escape')tutupPanduan();});
+    function tampilkanLangkahTutorial(){
+      bersihkanSorotanTutorial();
+      const step=tutorialSteps[tutorialIndex];
+      if(!step){tutupPanduan();return;}
+      const target=document.querySelector(step.target);
+      if(!target){tutorialIndex++;tampilkanLangkahTutorial();return;}
+      tutorialTarget=target;
+      target.classList.add('tutorial-spotlight');
+      target.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'});
+      document.getElementById('tutorialStepCount').textContent='LANGKAH '+(tutorialIndex+1)+' DARI '+tutorialSteps.length;
+      document.getElementById('tutorialStepTitle').textContent=step.title;
+      document.getElementById('tutorialStepText').textContent=step.text;
+      document.getElementById('tutorialProgressBar').style.width=((tutorialIndex+1)/tutorialSteps.length*100)+'%';
+      document.getElementById('tutorialNextBtn').textContent=step.click?'Klik elemen yang disorot':'Lanjut';
+      document.getElementById('tutorialNextBtn').disabled=!!step.click;
+      document.getElementById('tutorialNextBtn').style.opacity=step.click?'.55':'1';
+    }
+    function lanjutTutorial(){
+      const step=tutorialSteps[tutorialIndex];
+      if(step?.click)return;
+      tutorialIndex++;
+      tampilkanLangkahTutorial();
+    }
+    document.addEventListener('click',event=>{
+      const step=tutorialSteps[tutorialIndex];
+      if(!step?.click||!tutorialTarget)return;
+      if(event.target===tutorialTarget||tutorialTarget.contains(event.target)){
+        setTimeout(()=>{tutorialIndex++;tampilkanLangkahTutorial();},120);
+      }
+    },true);
+    function tutupPanduan(){
+      bersihkanSorotanTutorial();
+      document.getElementById('tutorialCoach').hidden=true;
+      document.body.classList.remove('tutorial-active');
+      tutorialIndex=-1;
+    }
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&tutorialIndex>=0)tutupPanduan();});
 
     function switchTab(tabName) {
       ['absen', 'rekapSaya', 'riwayatSaya', 'shift', 'ajukanAbsen', 'cuti', 'lembur', 'tukarShift', 'approve', 'admin', 'rekan', 'profil'].forEach(t => {
@@ -2077,6 +2149,7 @@
         );
         data.saldo_cuti_kompensasi = validKompBatches.reduce((sum,b)=>sum+Number(b.remaining_days||0),0);
         userProfile = data;
+        if (data.role === 'superadmin') document.getElementById('guideLauncher')?.classList.add('hidden');
         const nama = data.nama_lengkap || data.full_name || currentUser.email;
         const role = data.role || 'staf_divisi';
         const roleText = formatRoleLabel(role);
