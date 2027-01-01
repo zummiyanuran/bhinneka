@@ -128,6 +128,37 @@
     .time24-select { min-height:48px; cursor:pointer; }
     .time24-select:focus { outline:2px solid #8b5cf6; outline-offset:1px; }
 
+    .employee-directory-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 16px}
+    .employee-directory-summary>div{padding:13px 15px;border:1px solid #e8deef;border-radius:12px;background:#faf7fc}
+    .employee-directory-summary strong{display:block;color:#60358b;font-size:22px}
+    .employee-directory-summary span{display:block;color:#6b5c76;font-size:11px;margin-top:3px}
+    .employee-directory-list{display:grid;gap:8px}
+    .employee-directory-row{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:13px 14px;border:1px solid #e8deef;border-radius:12px;background:#fff;color:#38264a;text-align:left}
+    .employee-directory-row:hover{background:#faf7fc;border-color:#cbb6dc}
+    .employee-directory-avatar{display:inline-flex;align-items:center;justify-content:center;flex:0 0 42px;width:42px;height:42px;border-radius:50%;background:#60358b;color:#fff;font-size:17px;font-weight:750}
+    .employee-directory-main{display:block;min-width:0;flex:1}
+    .employee-directory-main b,.employee-directory-main small{display:block;overflow-wrap:anywhere}
+    .employee-directory-main b{font-size:14px;color:#38264a}
+    .employee-directory-main small{margin-top:3px;color:#6b5c76;font-size:11px;font-weight:400}
+    .employee-directory-action{display:flex;align-items:center;gap:7px;flex-shrink:0;color:#60358b;font-size:12px;font-weight:700}
+    .employee-directory-action span{font-size:23px;line-height:1}
+    .employee-detail-header{margin-bottom:16px}
+    .employee-back-button{width:auto;margin:0 0 14px;padding:8px 12px;background:#eee7f3;color:#4a315e}
+    .employee-detail-identity{display:flex;align-items:center;gap:13px;padding:16px;border:1px solid #e8deef;border-radius:14px;background:#faf7fc}
+    .employee-detail-avatar{width:54px;height:54px;flex-basis:54px;font-size:21px}
+    .employee-detail-identity h4{margin:0 0 4px;font-size:18px}
+    .employee-detail-identity p{margin:0 0 4px;color:#6b5c76;font-size:12px}
+    .employee-detail-identity small{color:#6b5c76;font-size:11px;overflow-wrap:anywhere}
+    .employee-detail-section{padding:16px;margin:12px 0;border:1px solid #e8deef;border-radius:14px;background:#fff;text-align:left}
+    .employee-detail-section h4{margin:0 0 12px;color:#45245f}
+    .employee-detail-section label{display:block;margin:9px 0 4px;font-size:12px;font-weight:650;color:#51435d}
+    .employee-detail-section input,.employee-detail-section select{width:100%;margin:0}
+    .employee-detail-section small{display:block;margin-top:6px;color:#6b5c76;font-size:11px}
+    .employee-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .employee-detail-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+    .employee-detail-actions button{width:auto;min-width:150px;margin:0}
+    @media(max-width:600px){.employee-directory-summary{grid-template-columns:1fr 1fr}.employee-directory-summary>div:last-child{grid-column:1/-1}.employee-directory-action{font-size:0}.employee-directory-action span{font-size:24px}.employee-detail-grid{grid-template-columns:1fr}.employee-detail-actions button{width:100%}}
+
     /* BHINNEKA Admin Workspace Refresh */
     body { align-items: flex-start; background: #f5f1f8; padding: 24px; }
     .card { width: min(1480px, calc(100vw - 48px)); max-width: 1480px; padding: 28px; border-radius: 22px; text-align: left; }
@@ -679,7 +710,7 @@
         <small style="display:block;margin-bottom:8px;color:#64748b;">Unduh seluruh profil terdaftar. Dokumen berisi data pribadi; gunakan hanya untuk keperluan kedinasan.</small>
         <input type="text" id="adminSearchUser" placeholder="🔍 Cari nama pengguna..." onkeyup="filterUserAdminList()" style="margin-bottom:8px;">
         
-        <div id="adminUserList" style="max-height:250px; overflow-y:auto;"></div>
+        <div id="adminUserList" aria-live="polite"></div>
       </div>
       </section>
 
@@ -2537,57 +2568,30 @@
           return;
         }
 
-        userListContainer.innerHTML = users.map(u => {
-          const id = esc(u.id);
-          const name = esc(u.nama_lengkap || u.full_name || 'Pengguna tanpa nama');
-          const email = esc(u.email || '');
-          const position = esc(u.job_position || u.posisi || 'Posisi belum diisi');
-          const level = esc(u.job_level || 'Tingkatan belum diisi');
-          const unit = esc(u.unit_kerja || 'Umum');
-          const supervisors = '<option value="">-- Tanpa Atasan --</option>' + users
-            .filter(s => s.id !== u.id)
-            .map(s => '<option value="' + esc(s.id) + '"' + (u.supervisor_id === s.id ? ' selected' : '') + '>' + esc(s.nama_lengkap || s.full_name || 'Tanpa nama') + '</option>').join('');
+        window.adminEmployeesCache = users;
+        userListContainer.innerHTML = `
+          <div class="employee-directory-summary">
+            <div><strong>${users.length}</strong><span>Total pegawai terdaftar</span></div>
+            <div><strong>${users.filter(u=>u.role==='superadmin').length}</strong><span>Super Admin</span></div>
+            <div><strong>${users.filter(u=>!u.job_position&&!u.posisi).length}</strong><span>Posisi belum diisi</span></div>
+          </div>
+          <div class="employee-directory-list">
+            ${users.map(u=>{
+              const id=esc(u.id);
+              const name=esc(u.nama_lengkap||u.full_name||'Pengguna tanpa nama');
+              const position=esc(u.job_position||u.posisi||'Posisi belum diisi');
+              const unit=esc(u.unit_kerja||'Unit belum diisi');
+              const email=esc(u.email||'-');
+              const employeeId=esc(u.employee_id||'ID belum diisi');
+              const search=esc([u.nama_lengkap,u.full_name,u.email,u.employee_id,u.unit_kerja,u.job_position,u.job_level].filter(Boolean).join(' ').toLowerCase());
+              return `<button type="button" class="employee-directory-row user-card-item" data-search="${search}" onclick="openEmployeeDetail('${id}')">
+                <span class="employee-directory-avatar">${esc((u.nama_lengkap||u.full_name||'P').trim().charAt(0).toUpperCase())}</span>
+                <span class="employee-directory-main"><b>${name}</b><small>${position} · ${unit}</small><small>${email} · ${employeeId}</small></span>
+                <span class="employee-directory-action">Pengaturan <span aria-hidden="true">›</span></span>
+              </button>`;
+            }).join('')}
+          </div>`;
 
-          return `
-            <details class="list-item user-card-item" data-name="${name.toLowerCase()}" data-search="${esc([u.nama_lengkap,u.full_name,u.email,u.unit_kerja,u.job_position,u.job_level].filter(Boolean).join(' ').toLowerCase())}" style="margin-bottom:9px;border:1px solid #e2d8eb;border-radius:12px;padding:0;background:#fff;text-align:left;">
-              <summary style="cursor:pointer;list-style:none;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                <span style="min-width:0;">
-                  <b style="display:block;color:#43205f;">${name}</b>
-                  <small style="display:block;color:#64748b;margin-top:3px;">${position} · ${unit}</small>
-                  <small style="display:block;color:#64748b;">${email}</small>
-                </span>
-                <span style="flex-shrink:0;color:#60358a;font-size:12px;font-weight:700;">Pengaturan ▾</span>
-              </summary>
-              <div style="padding:12px 14px 14px;border-top:1px solid #eee8f3;">
-                <div class="admin-record-meta" style="margin-bottom:10px;">Tingkatan: ${level} · ID Pegawai: ${esc(u.employee_id || '-')}</div>
-                <label>Role Akses Sistem</label>
-                <select id="role_${id}">
-                  <option value="user" ${u.role !== 'superadmin' ? 'selected' : ''}>User</option>
-                  <option value="superadmin" ${u.role === 'superadmin' ? 'selected' : ''}>Super Admin</option>
-                </select>
-                <label>Unit Kerja / Divisi</label>
-                <input type="text" id="unit_${id}" value="${unit}">
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                  <div><label>Cuti Tahunan (CT)</label><input type="number" id="saldoTahunan_${id}" value="${Number(u.saldo_cuti_tahunan || 0)}" min="0"></div>
-                  <div><label>Cuti Kompensasi (CKOMP)</label><input type="number" id="saldo_${id}" value="${Number(u.saldo_cuti_kompensasi || 0)}" min="0"></div>
-                </div>
-                <label>Cuti Besar (CB)</label>
-                <input type="number" id="saldoBesar_${id}" value="${Number(u.saldo_cuti_besar || 0)}" min="0">
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                  <div><label>Tanggal Bergabung</label><input type="date" id="tanggalBergabung_${id}" value="${esc(u.tanggal_bergabung || '')}"></div>
-                  <div><label>Tanggal Berakhir</label><input type="date" id="tanggalBerakhir_${id}" value="${esc(u.tanggal_berakhir || '')}"></div>
-                </div>
-                <label>Approval Line (Atasan Direct)</label>
-                <select id="spv_${id}">${supervisors}</select>
-                <label>Reset Password Pengguna</label>
-                <input type="password" id="resetPwd_${id}" placeholder="Kosongkan jika tidak diubah">
-                <div class="admin-actions">
-                  <button type="button" class="btn-secondary" onclick="simpanPengaturanUser('${id}')">Simpan Perubahan</button>
-                  <button type="button" class="btn-delete" onclick="hapusUserPermanen('${id}', '${name.replace(/'/g, '&#39;')}')">Offboard</button>
-                </div>
-              </div>
-            </details>`;
-        }).join('');
 
         const search = document.getElementById('adminSearchUser');
         if (search && search.value) filterUserAdminList();
@@ -2596,6 +2600,61 @@
         if (userListContainer) userListContainer.innerHTML =
           '<div class="admin-record"><b style="color:#b91c1c;">Direktori pegawai gagal dimuat.</b><div class="admin-record-meta">' + esc(err.message || err) + '</div><button type="button" onclick="muatMenuSuperAdmin()">Coba Muat Ulang</button></div>';
       }
+    }
+
+    function openEmployeeDetail(targetUserId) {
+      if(userProfile?.role!=='superadmin') return;
+      const users=window.adminEmployeesCache||[];
+      const u=users.find(item=>String(item.id)===String(targetUserId));
+      const container=document.getElementById('adminUserList');
+      if(!u||!container) return;
+      const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      const id=esc(u.id);
+      const name=esc(u.nama_lengkap||u.full_name||'Pengguna tanpa nama');
+      const supervisors='<option value="">-- Tanpa Atasan --</option>'+users.filter(p=>p.id!==u.id).map(p=>'<option value="'+esc(p.id)+'"'+(u.supervisor_id===p.id?' selected':'')+'>'+esc(p.nama_lengkap||p.full_name||'Tanpa nama')+'</option>').join('');
+      container.innerHTML=`
+        <div class="employee-detail-header">
+          <button type="button" class="employee-back-button" onclick="muatMenuSuperAdmin()">‹ Kembali ke Employee Directory</button>
+          <div class="employee-detail-identity">
+            <span class="employee-directory-avatar employee-detail-avatar">${esc((u.nama_lengkap||u.full_name||'P').trim().charAt(0).toUpperCase())}</span>
+            <div><h4>${name}</h4><p>${esc(u.job_position||u.posisi||'Posisi belum diisi')} · ${esc(u.unit_kerja||'Unit belum diisi')}</p><small>${esc(u.email||'-')} · Employee ID: ${esc(u.employee_id||'-')}</small></div>
+          </div>
+        </div>
+        <div class="employee-detail-section">
+          <h4>Pengaturan Akun</h4>
+          <label>Role Akses Sistem</label>
+          <select id="role_${id}"><option value="user" ${u.role!=='superadmin'?'selected':''}>User</option><option value="superadmin" ${u.role==='superadmin'?'selected':''}>Super Admin</option></select>
+          <label>Unit Kerja / Divisi</label>
+          <input type="text" id="unit_${id}" value="${esc(u.unit_kerja||'')}">
+        </div>
+        <div class="employee-detail-section">
+          <h4>Saldo Cuti</h4>
+          <div class="employee-detail-grid">
+            <div><label>Cuti Tahunan (CT)</label><input type="number" id="saldoTahunan_${id}" value="${Number(u.saldo_cuti_tahunan||0)}" min="0"></div>
+            <div><label>Cuti Kompensasi (CKOMP)</label><input type="number" id="saldo_${id}" value="${Number(u.saldo_cuti_kompensasi||0)}" min="0"></div>
+            <div><label>Cuti Besar (CB)</label><input type="number" id="saldoBesar_${id}" value="${Number(u.saldo_cuti_besar||0)}" min="0"></div>
+          </div>
+        </div>
+        <div class="employee-detail-section">
+          <h4>Masa Kerja & Approval Line</h4>
+          <div class="employee-detail-grid">
+            <div><label>Tanggal Bergabung</label><input type="date" id="tanggalBergabung_${id}" value="${esc(u.tanggal_bergabung||'')}"></div>
+            <div><label>Tanggal Berakhir</label><input type="date" id="tanggalBerakhir_${id}" value="${esc(u.tanggal_berakhir||'')}"></div>
+          </div>
+          <label>Approval Line (Atasan Direct)</label>
+          <select id="spv_${id}">${supervisors}</select>
+        </div>
+        <div class="employee-detail-section">
+          <h4>Keamanan Akun</h4>
+          <label>Reset Password Pengguna</label>
+          <input type="password" id="resetPwd_${id}" placeholder="Kosongkan jika tidak diubah" autocomplete="new-password">
+          <small>Password hanya akan diubah jika fitur reset password tersedia dan berhasil diproses.</small>
+        </div>
+        <div class="employee-detail-actions">
+          <button type="button" class="btn-secondary" onclick="simpanPengaturanUser('${id}')">Simpan Perubahan</button>
+          <button type="button" class="btn-delete" onclick="hapusUserPermanen('${id}','${name.replace(/'/g,'&#39;')}')">Offboard Pegawai</button>
+        </div>`;
+      container.scrollIntoView({behavior:'smooth',block:'start'});
     }
 
     async function superAdminUpdatePresensi() {
