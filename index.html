@@ -127,7 +127,110 @@
     /* Pemilih waktu 24 jam berbentuk dropdown */
     .time24-select { min-height:48px; cursor:pointer; }
     .time24-select:focus { outline:2px solid #8b5cf6; outline-offset:1px; }
-</style>
+
+    /* BHINNEKA Admin Workspace Refresh */
+    body { align-items: flex-start; background: #f5f1f8; padding: 24px; }
+    .card { width: min(1480px, calc(100vw - 48px)); max-width: 1480px; padding: 28px; border-radius: 22px; text-align: left; }
+    #mainDashboard:not(.admin-mode) { text-align: center; }
+    #mainDashboard.admin-mode {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      grid-template-rows: auto auto auto minmax(420px, auto);
+      gap: 16px;
+      align-items: start;
+    }
+    #mainDashboard.admin-mode > #userAvatar,
+    #mainDashboard.admin-mode > #userName,
+    #mainDashboard.admin-mode > #userRoleBadge,
+    #mainDashboard.admin-mode > #userUnitBadge,
+    #mainDashboard.admin-mode > #superAdminModeBar { grid-column: 1 / -1; }
+    #mainDashboard.admin-mode > #userAvatar { margin: 0 auto 2px; }
+    #mainDashboard.admin-mode > #userName,
+    #mainDashboard.admin-mode > #userRoleBadge,
+    #mainDashboard.admin-mode > #userUnitBadge { text-align: center; }
+    #mainDashboard.admin-mode > #superAdminModeBar {
+      display: flex;
+      padding: 7px;
+      background: #f3edf7;
+      border: 1px solid #e8deef;
+      border-radius: 15px;
+      margin: 4px 0 0;
+    }
+    #superAdminModeBar button { flex: 1; min-height: 46px; border-radius: 11px; }
+    #adminWorkspaceNav {
+      grid-column: 1;
+      grid-row: 4;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 12px;
+      background: #f8f5fb;
+      border: 1px solid #e8deef;
+      border-radius: 16px;
+      position: sticky;
+      top: 16px;
+      align-self: start;
+    }
+    #adminWorkspaceNav button {
+      width: 100%;
+      margin: 0;
+      min-height: 46px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: transparent;
+      color: #49345a;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 650;
+    }
+    #adminWorkspaceNav button.active,
+    #adminWorkspaceNav button:hover { background: #60358b; color: #fff; }
+    #mainDashboard.admin-mode > .admin-page:not(.hidden),
+    #mainDashboard.admin-mode > #tabApprove:not(.hidden) {
+      grid-column: 2;
+      grid-row: 4;
+      min-width: 0;
+      padding: 22px;
+      border: 1px solid #e9e1ee;
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: 0 4px 18px rgba(44, 25, 60, .045);
+    }
+    .admin-page h3 { color: #45245f; font-size: 22px; margin: 0 0 18px; }
+    .admin-toolbar { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(160px, 220px) auto; gap: 10px; align-items: center; margin-bottom: 16px; }
+    .admin-toolbar input, .admin-toolbar select { margin: 0; min-height: 44px; }
+    .admin-record-list { max-height: 680px; overflow: auto; }
+    .admin-dashboard-heading { margin-bottom: 18px; }
+    .admin-dashboard-heading h3 { margin-bottom: 5px; }
+    .admin-dashboard-heading p { margin: 0; color: #64748b; }
+    .admin-kpi-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin: 18px 0; }
+    .admin-kpi { padding: 17px; border: 1px solid #e8deef; border-radius: 14px; background: linear-gradient(145deg,#fff,#faf7fc); }
+    .admin-kpi strong { display:block; color:#60358b; font-size:27px; line-height:1.2; }
+    .admin-kpi span { display:block; color:#64748b; font-size:12px; margin-top:6px; }
+    .admin-quick-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .admin-quick-link { display:block; padding:17px; border:1px solid #e8deef; border-radius:13px; background:#fbf9fc; color:#43245b; text-align:left; cursor:pointer; }
+    .admin-quick-link b { display:block; font-size:15px; margin-bottom:5px; }
+    .admin-quick-link span { display:block; color:#64748b; font-size:12px; }
+    @media (max-width: 900px) {
+      body { padding: 12px; }
+      .card { width: calc(100vw - 24px); padding: 18px; }
+      #mainDashboard.admin-mode { grid-template-columns: 1fr; grid-template-rows: auto; }
+      #adminWorkspaceNav { grid-column:1; grid-row:auto; position:static; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+      #mainDashboard.admin-mode > .admin-page:not(.hidden),
+      #mainDashboard.admin-mode > #tabApprove:not(.hidden) { grid-column:1; grid-row:auto; padding:16px; }
+      .admin-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+    @media (max-width: 560px) {
+      body { padding: 6px; }
+      .card { width: calc(100vw - 12px); padding: 13px; border-radius: 15px; }
+      #adminWorkspaceNav { grid-template-columns:1fr 1fr; }
+      .admin-toolbar { grid-template-columns:1fr; }
+      .admin-quick-grid { grid-template-columns:1fr; }
+      .admin-kpi { padding:12px; }
+      .admin-kpi strong { font-size:22px; }
+    }
+
+  </style>
 </head>
 <body>
 
@@ -175,11 +278,12 @@
         <button type="button" id="modeAdminBtn" onclick="setSuperAdminMode('admin')">Mode Super Admin</button>
       </div>
       <nav id="adminWorkspaceNav" class="hidden" aria-label="Navigasi Super Admin">
-        <button type="button" data-admin-page="dashboard" onclick="switchAdminPage('dashboard')">Employee Directory</button>
-        <button type="button" data-admin-page="approvals" onclick="switchAdminPage('approvals')">Persetujuan</button>
+        <button type="button" data-admin-page="dashboard" onclick="switchAdminPage('dashboard')">Dashboard</button>
+        <button type="button" data-admin-page="employees" onclick="switchAdminPage('employees')">Employee Directory</button>
+        <button type="button" data-admin-page="approvals" onclick="switchAdminPage('approvals')">Pusat Persetujuan</button>
+        <button type="button" data-admin-page="attendance" onclick="switchAdminPage('attendance')">Kehadiran &amp; Shift</button>
         <button type="button" data-admin-page="overtime" onclick="switchAdminPage('overtime')">Pengajuan Lembur</button>
-        <button type="button" data-admin-page="attendance" onclick="switchAdminPage('attendance')">Kehadiran</button>
-        <button type="button" data-admin-page="leave" onclick="switchAdminPage('leave')">Cuti</button>
+        <button type="button" data-admin-page="leave" onclick="switchAdminPage('leave')">Pengajuan Cuti</button>
       </nav>
       <!-- TAB NAVIGASI -->
       <div class="nav-tabs">
@@ -436,6 +540,27 @@
 
         <div id="approvalList" style="max-height:250px; overflow-y:auto;"></div>
       </div>
+
+      <section id="adminPageDashboard" class="admin-page hidden">
+        <div class="admin-dashboard-heading">
+          <h3>Dashboard Manajemen</h3>
+          <p>Ringkasan pengelolaan pegawai dan aktivitas HR BHINNEKA.</p>
+        </div>
+        <div class="admin-kpi-grid">
+          <div class="admin-kpi"><strong id="adminKpiEmployees">-</strong><span>Total profil pegawai</span></div>
+          <div class="admin-kpi"><strong id="adminKpiAttendance">-</strong><span>Catatan presensi hari ini</span></div>
+          <div class="admin-kpi"><strong id="adminKpiPending">-</strong><span>Pengajuan menunggu</span></div>
+          <div class="admin-kpi"><strong id="adminKpiLeave">-</strong><span>Pengajuan cuti menunggu</span></div>
+        </div>
+        <h4 style="margin:22px 0 12px;">Akses Cepat</h4>
+        <div class="admin-quick-grid">
+          <button type="button" class="admin-quick-link" onclick="switchAdminPage('employees')"><b>Employee Directory</b><span>Cari pegawai dan buka pengaturan akun individual.</span></button>
+          <button type="button" class="admin-quick-link" onclick="switchAdminPage('approvals')"><b>Pusat Persetujuan</b><span>Setujui atau tolak semua jenis pengajuan.</span></button>
+          <button type="button" class="admin-quick-link" onclick="switchAdminPage('attendance')"><b>Kehadiran &amp; Shift</b><span>Lihat rekap bulanan, jadwal, dan edit presensi atau shift.</span></button>
+          <button type="button" class="admin-quick-link" onclick="switchAdminPage('leave')"><b>Pengajuan Cuti</b><span>Periksa, setujui, tolak, dan kelola pembatalan cuti.</span></button>
+          <button type="button" class="admin-quick-link" onclick="switchAdminPage('overtime')"><b>Pengajuan Lembur</b><span>Periksa dan kelola pengajuan lembur seluruh pegawai.</span></button>
+        </div>
+      </section>
 
       <section id="adminPageOvertime" class="admin-page hidden">
         <h3>Pengajuan Lembur Seluruh Pegawai</h3>
@@ -990,26 +1115,51 @@
       if (userProfile?.role !== 'superadmin') return;
       superAdminMode = mode === 'admin' ? 'admin' : 'user';
       document.getElementById('superAdminModeBar').classList.remove('hidden');
+      document.getElementById('mainDashboard').classList.toggle('admin-mode', superAdminMode === 'admin');
       document.querySelector('.nav-tabs').classList.toggle('hidden', superAdminMode === 'admin');
       document.getElementById('adminWorkspaceNav').classList.toggle('hidden', superAdminMode !== 'admin');
       const personalIds=['tabAbsen','tabRekapSaya','tabShift','tabAjukanPresensi','tabCuti','tabLembur','tabTukarShift','tabApprove','tabRekan','tabProfil'];
       personalIds.forEach(id=>document.getElementById(id)?.classList.toggle('hidden',superAdminMode==='admin'));
-      ['adminPageOvertime','adminPageAttendance','adminPageLeave','adminPageEmployees','tabApprove'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
-      if(superAdminMode==='user') switchTab('absen'); else switchAdminPage('dashboard');
+      ['adminPageDashboard','adminPageOvertime','adminPageAttendance','adminPageLeave','adminPageEmployees','tabApprove'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
+      if(superAdminMode==='user') {
+        document.getElementById('mainDashboard').classList.remove('admin-mode');
+        switchTab('absen');
+      } else switchAdminPage('dashboard');
       document.getElementById('modeUserBtn').classList.toggle('active',superAdminMode==='user');
       document.getElementById('modeAdminBtn').classList.toggle('active',superAdminMode==='admin');
     }
+
+    async function muatDashboardSuperAdmin() {
+      const ids=['adminKpiEmployees','adminKpiAttendance','adminKpiPending','adminKpiLeave'];
+      ids.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='...';});
+      try {
+        const start = formatTanggalLokal(new Date()) + 'T00:00:00+07:00';
+        const endDate = new Date(); endDate.setDate(endDate.getDate()+1);
+        const end = formatTanggalLokal(endDate) + 'T00:00:00+07:00';
+        const [employees,attendance,pending,leave] = await Promise.all([
+          supabaseClient.from('profiles').select('id',{count:'exact',head:true}),
+          supabaseClient.from('attendances').select('id',{count:'exact',head:true}).gte('created_at',start).lt('created_at',end),
+          supabaseClient.from('requests').select('id',{count:'exact',head:true}).eq('status','Pending'),
+          supabaseClient.from('requests').select('id',{count:'exact',head:true}).eq('type','cuti').eq('status','Pending')
+        ]);
+        const values=[employees.count,attendance.count,pending.count,leave.count];
+        ids.forEach((id,index)=>{const el=document.getElementById(id);if(el)el.textContent=values[index]??'-';});
+        if([employees,attendance,pending,leave].some(x=>x.error)) {
+          ids.forEach((id,index)=>{if([employees,attendance,pending,leave][index].error){const el=document.getElementById(id);if(el)el.textContent='-';}});
+        }
+      } catch(error) {
+        ids.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='-';});
+      }
+    }
+
     function switchAdminPage(page) {
       if(userProfile?.role!=='superadmin'||superAdminMode!=='admin') return;
-      ['overtime','attendance','leave','employees'].forEach(k=>{
-        const el=document.getElementById('adminPage'+k[0].toUpperCase()+k.slice(1));
-        if(el) el.classList.toggle('hidden',k!==page);
-      });
+      const pageIds={dashboard:'adminPageDashboard',overtime:'adminPageOvertime',attendance:'adminPageAttendance',leave:'adminPageLeave',employees:'adminPageEmployees'};
+      Object.values(pageIds).forEach(id=>document.getElementById(id)?.classList.add('hidden'));
+      if(pageIds[page]) document.getElementById(pageIds[page])?.classList.remove('hidden');
       document.querySelectorAll('#adminWorkspaceNav [data-admin-page]').forEach(btn=>btn.classList.toggle('active',btn.dataset.adminPage===page));
       document.getElementById('tabApprove').classList.toggle('hidden',page!=='approvals');
-      if(page==='employees' || page==='dashboard') {
-        const employeePage=document.getElementById('adminPageEmployees');
-        if(employeePage) employeePage.classList.remove('hidden');
+      if(page==='employees') {
         muatMenuSuperAdmin();
       } else if(page==='approvals') {
         muatDaftarPersetujuan();
@@ -1019,7 +1169,7 @@
       } else if(page==='overtime' || page==='leave') {
         loadAdminWorkspace(page);
       } else if(page==='dashboard') {
-        muatRekapPresensiSuperAdmin();
+        muatDashboardSuperAdmin();
       }
     }
     async function loadAdminWorkspace(kind) {
