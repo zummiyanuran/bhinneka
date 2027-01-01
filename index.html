@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BHINNEKA | Komnas Perempuan</title>
   <meta name="theme-color" content="#60358b">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="BHINNEKA">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/bhinneka-icon.svg">
+  <link rel="apple-touch-icon" href="./icons/bhinneka-icon.svg">
   <meta name="description" content="BHINNEKA — Merawat Keberagaman, Menumbuhkan Potensi. Human Resource Management &amp; Development System Komnas Perempuan.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2080%2065%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%229%22%20r%3D%227%22%20fill%3D%22%2360358b%22%2F%3E%3Ccircle%20cx%3D%2215%22%20cy%3D%2218%22%20r%3D%226%22%20fill%3D%22%23a74698%22%2F%3E%3Ccircle%20cx%3D%2265%22%20cy%3D%2218%22%20r%3D%226%22%20fill%3D%22%23d48b3b%22%2F%3E%3Cpath%20d%3D%22M40%2061C35%2035%2023%2028%2022%2013C33%2019%2039%2027%2040%2034C41%2027%2047%2019%2058%2013C57%2028%2045%2035%2040%2061Z%22%20fill%3D%22%2360358b%22%2F%3E%3Cpath%20d%3D%22M35%2061C12%2059%202%2043%202%2026C18%2029%2030%2041%2035%2061Z%22%20fill%3D%22%23a74698%22%2F%3E%3Cpath%20d%3D%22M45%2061C68%2059%2078%2043%2078%2026C62%2029%2050%2041%2045%2061Z%22%20fill%3D%22%23d48b3b%22%2F%3E%3Cpath%20d%3D%22M35%2064C20%2064%2011%2059%206%2051C18%2052%2029%2057%2035%2064Z%22%20fill%3D%22%234a809e%22%2F%3E%3Cpath%20d%3D%22M45%2064C60%2064%2069%2059%2074%2051C62%2052%2051%2057%2045%2064Z%22%20fill%3D%22%234b947c%22%2F%3E%3C%2Fsvg%3E">
   <!-- Supabase JS -->
@@ -5191,5 +5198,15 @@
       if(orgPanel&&!orgPanel.hidden)setupRekanOrgChart();
     }
   </script>
+
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch((error) => {
+        console.error("BHINNEKA service worker registration failed:", error);
+      });
+    });
+  }
+</script>
 </body>
 </html>
