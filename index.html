@@ -311,6 +311,7 @@
       <nav id="adminWorkspaceNav" class="hidden" aria-label="Navigasi Super Admin">
         <button type="button" data-admin-page="dashboard" onclick="switchAdminPage('dashboard')">Dashboard</button>
         <button type="button" data-admin-page="employees" onclick="switchAdminPage('employees')">Employee Directory</button>
+        <button type="button" data-admin-page="data" onclick="switchAdminPage('data')">Pusat Data &amp; Administrasi</button>
         <button type="button" data-admin-page="approvals" onclick="switchAdminPage('approvals')">Pusat Persetujuan</button>
         <button type="button" data-admin-page="attendance" onclick="switchAdminPage('attendance')">Kehadiran &amp; Shift</button>
         <button type="button" data-admin-page="overtime" onclick="switchAdminPage('overtime')">Pengajuan Lembur</button>
@@ -586,7 +587,8 @@
         <h4 style="margin:22px 0 12px;">Akses Cepat</h4>
         <div class="admin-quick-grid">
           <button type="button" class="admin-quick-link" onclick="switchAdminPage('employees')"><b>Employee Directory</b><span>Cari pegawai dan buka pengaturan akun individual.</span></button>
-          <button type="button" class="admin-quick-link" onclick="switchAdminPage('approvals')"><b>Pusat Persetujuan</b><span>Setujui atau tolak semua jenis pengajuan.</span></button>
+          <button type="button" class="admin-quick-link" onclick="switchAdminPage('data')"><b>Pusat Data &amp; Administrasi</b><span>Import pegawai dan shift, serta ekspor laporan HR.</span></button>
+          <button type="button" class="admin-quick-link" onclick="switchAdminPage('approvals')><b>Pusat Persetujuan</b><span>Setujui atau tolak semua jenis pengajuan.</span></button>
           <button type="button" class="admin-quick-link" onclick="switchAdminPage('attendance')"><b>Kehadiran &amp; Shift</b><span>Lihat rekap bulanan, jadwal, dan edit presensi atau shift.</span></button>
           <button type="button" class="admin-quick-link" onclick="switchAdminPage('leave')"><b>Pengajuan Cuti</b><span>Periksa, setujui, tolak, dan kelola pembatalan cuti.</span></button>
           <button type="button" class="admin-quick-link" onclick="switchAdminPage('overtime')"><b>Pengajuan Lembur</b><span>Periksa dan kelola pengajuan lembur seluruh pegawai.</span></button>
@@ -634,7 +636,36 @@
         </div>
         <div id="adminDirectoryLoadStatus" class="admin-record-meta" role="status" style="margin:0 0 10px;">Memuat data pegawai...</div>
         <div id="adminUserList" aria-live="polite"></div>
-        <details style="margin-top:22px;padding:14px;border:1px solid #e8deef;border-radius:12px;background:#faf7fc;">
+
+      </section>
+
+      <section id="adminPageData" class="admin-page hidden">
+        <h3>Pusat Data &amp; Administrasi</h3>
+        <p style="margin:-6px 0 16px;color:#6b5c76;font-size:13px;">Pusat seluruh proses impor, ekspor, dan administrasi massal. Periksa pratinjau sebelum memproses data.</p>
+        <div class="employee-detail-section">
+          <h4>Ekspor Data</h4>
+          <div class="admin-actions">
+            <button type="button" class="btn-excel" onclick="exportDataKepegawaian()">Ekspor Data Kepegawaian</button>
+            <button type="button" class="btn-excel" onclick="exportToExcel()">Ekspor Presensi Excel</button>
+            <button type="button" class="btn-pdf" onclick="exportToPDF()">Ekspor Presensi PDF</button>
+            <button type="button" class="btn-excel" onclick="exportLemburToExcel()">Ekspor Lembur Excel</button>
+          </div>
+          <small>Ekspor presensi mengikuti periode yang dipilih pada halaman Kehadiran &amp; Shift.</small>
+        </div>
+        <div class="employee-detail-section">
+          <h4>Import Jadwal Shift</h4>
+          <p class="admin-record-meta">Format Excel: Email, Date/Tanggal, Shift. Satu baris untuk satu pegawai pada satu tanggal. Shift yang diimpor langsung berstatus Disetujui dan menggantikan jadwal pada tanggal yang sama.</p>
+          <input type="file" id="adminBulkShiftFile" accept=".xlsx,.xls">
+          <div class="admin-actions">
+            <button type="button" class="btn-purple" id="adminBulkShiftPreviewBtn" onclick="previewBulkShiftImport()">Periksa File Shift</button>
+            <button type="button" class="btn-secondary" id="adminBulkShiftImportBtn" style="display:none;" onclick="importBulkShiftRows()">Proses Import Shift</button>
+          </div>
+          <div id="adminBulkShiftPreview" class="admin-record-detail" role="status"></div>
+          <div id="adminBulkShiftResult" class="admin-record-detail" role="status"></div>
+        </div>
+        <div class="employee-detail-section">
+          <h4>Administrasi Akun &amp; Pengelolaan Massal</h4>
+
           <summary style="cursor:pointer;font-weight:700;color:#4a315e;">Administrasi akun dan pengelolaan massal</summary>
                 <div id="tabAdmin">
         <h4 style="margin-bottom:8px;">Manajemen Akun Baru</h4>
@@ -716,7 +747,8 @@
 
         <!-- TAB SUPER ADMIN: KELOLA AKUN -->
 
-        </details>
+        
+        </div>
       </section>
 
       <!-- TAB 7: DIREKTORI REKAN -->
@@ -1190,7 +1222,7 @@
 
     function switchAdminPage(page) {
       if(userProfile?.role!=='superadmin'||superAdminMode!=='admin') return;
-      const pageIds={dashboard:'adminPageDashboard',overtime:'adminPageOvertime',attendance:'adminPageAttendance',leave:'adminPageLeave',employees:'adminPageEmployees'};
+      const pageIds={dashboard:'adminPageDashboard',overtime:'adminPageOvertime',attendance:'adminPageAttendance',leave:'adminPageLeave',employees:'adminPageEmployees',data:'adminPageData'};
       Object.values(pageIds).forEach(id=>document.getElementById(id)?.classList.add('hidden'));
       if(pageIds[page]) document.getElementById(pageIds[page])?.classList.remove('hidden');
       document.querySelectorAll('#adminWorkspaceNav [data-admin-page]').forEach(btn=>btn.classList.toggle('active',btn.dataset.adminPage===page));
@@ -2647,8 +2679,45 @@
           <h4>Pengaturan Akun</h4>
           <label>Role Akses Sistem</label>
           <select id="role_${id}"><option value="user" ${u.role!=='superadmin'?'selected':''}>User</option><option value="superadmin" ${u.role==='superadmin'?'selected':''}>Super Admin</option></select>
+          <label>Employee ID</label>
+          <input type="text" id="employeeId_${id}" value="${esc(u.employee_id||'')}" placeholder="Masukkan Employee ID">
+          <label>Email</label>
+          <input type="email" id="email_${id}" value="${esc(u.email||'')}" readonly>
+          <label>Nomor Telepon</label>
+          <input type="tel" id="phone_${id}" value="${esc(u.phone_number||'')}" placeholder="Nomor telepon / WhatsApp">
           <label>Unit Kerja / Divisi</label>
           <input type="text" id="unit_${id}" value="${esc(u.unit_kerja||'')}">
+          <label>Posisi (Job Position)</label>
+          <select id="jobPosition_${id}">
+            <option value="">-- Pilih Posisi --</option>
+            <option value="Sekretaris Jenderal">Sekretaris Jenderal</option>
+            <option value="Koordinator">Koordinator</option>
+            <option value="Asisten Koordinator">Asisten Koordinator</option>
+            <option value="Staf Bidang/Divisi">Staf Bidang/Divisi</option>
+            <option value="Sekretaris Pimpinan">Sekretaris Pimpinan</option>
+            <option value="Sekretaris Komisioner">Sekretaris Komisioner</option>
+            <option value="Sekretaris Komisioner dan Sekjen">Sekretaris Komisioner dan Sekjen</option>
+            <option value="Tenaga Pendukung Administrasi">Tenaga Pendukung Administrasi</option>
+            <option value="Tenaga Pendukung Teknis">Tenaga Pendukung Teknis</option>
+            <option value="Resepsionis">Resepsionis</option>
+            <option value="Petugas Fotocopy">Petugas Fotocopy</option>
+            <option value="Petugas Kebersihan">Petugas Kebersihan</option>
+            <option value="Pengemudi">Pengemudi</option>
+            <option value="Kurir">Kurir</option>
+            <option value="Petugas Keamanan">Petugas Keamanan</option>
+            <option value="Pemagang">Pemagang</option>
+          </select>
+          <label>Tingkatan (Job Level)</label>
+          <select id="jobLevel_${id}">
+            <option value="">-- Pilih Tingkatan --</option>
+            <option value="Sekretaris Jenderal">Sekretaris Jenderal</option>
+            <option value="Koordinator">Koordinator</option>
+            <option value="Asisten Koordinator">Asisten Koordinator</option>
+            <option value="Staf Bidang/Divisi">Staf Bidang/Divisi</option>
+            <option value="Staf Operasional">Staf Operasional</option>
+            <option value="Tenaga Pendukung">Tenaga Pendukung</option>
+            <option value="Pemagang">Pemagang</option>
+          </select>
         </div>
         <div class="employee-detail-section">
           <h4>Saldo Cuti</h4>
@@ -2677,6 +2746,10 @@
           <button type="button" class="btn-secondary" onclick="simpanPengaturanUser('${id}')">Simpan Perubahan</button>
           <button type="button" class="btn-delete" onclick="hapusUserPermanen('${id}','${name.replace(/'/g,'&#39;')}')">Offboard Pegawai</button>
         </div>`;
+      const positionSelect=document.getElementById('jobPosition_'+id);
+      const levelSelect=document.getElementById('jobLevel_'+id);
+      if(positionSelect) positionSelect.value=u.job_position||u.posisi||'';
+      if(levelSelect) levelSelect.value=u.job_level||'';
       container.scrollIntoView({behavior:'smooth',block:'start'});
     }
 
@@ -3496,6 +3569,59 @@
       } finally { btn.disabled=false; }
     }
 
+    let bulkShiftImportRows = [];
+    const ADMIN_SHIFT_OPTIONS = ['FT (09.00 - 17.00)','EM (08.00 - 16.00)','WFH FT (09.00 - 17.00)','WFH EM (08.00 - 16.00)','Kegiatan Luar Kantor (09.00 - 17.00)','S1 (07.00 - 15.00)','PG (07.00 - 15.00)','SG (15.00 - 23.00)','MM (23.00 - 07.00)','NS1 (10.00 - 18.00)','NS2 (14.00 - 22.00)','S2 (09.00 - 17.00)','Day Off (00.00 - 00.00)'];
+    async function previewBulkShiftImport() {
+      const input=document.getElementById('adminBulkShiftFile'), preview=document.getElementById('adminBulkShiftPreview'), processBtn=document.getElementById('adminBulkShiftImportBtn'), result=document.getElementById('adminBulkShiftResult');
+      bulkShiftImportRows=[]; processBtn.style.display='none'; preview.textContent=''; result.textContent='';
+      if(userProfile?.role!=='superadmin') return preview.textContent='Akses khusus Super Admin.';
+      if(!input.files?.[0]) return preview.textContent='Pilih file Excel terlebih dahulu.';
+      try {
+        if(!window.adminEmployeesCache?.length) await muatMenuSuperAdmin();
+        const profiles=window.adminEmployeesCache||[];
+        const wb=XLSX.read(await input.files[0].arrayBuffer(),{type:'array',cellDates:true});
+        const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:true});
+        if(!rows.length) throw new Error('File tidak memiliki baris data.');
+        const get=(row,aliases)=>{const key=Object.keys(row).find(k=>aliases.includes(bulkNormalizeHeader(k)));return key?row[key]:'';};
+        const errors=[],seen=new Set();
+        bulkShiftImportRows=rows.map((row,index)=>{
+          const email=String(get(row,['email','addressemail'])||'').trim().toLowerCase(), date=bulkDate(get(row,['date','tanggal','tanggalshift'])), rawShift=String(get(row,['shift','jadwalshift','shiftchoice'])||'').trim();
+          const profile=profiles.find(p=>String(p.email||'').trim().toLowerCase()===email);
+          const shift=ADMIN_SHIFT_OPTIONS.find(x=>x.toLowerCase()===rawShift.toLowerCase())||'', key=email+'|'+date;
+          if(!email||!date||!rawShift) errors.push('Baris '+(index+2)+': Email, Tanggal, dan Shift wajib diisi.');
+          if(!profile) errors.push('Baris '+(index+2)+': email tidak ditemukan ('+email+').');
+          if(rawShift&&!shift) errors.push('Baris '+(index+2)+': opsi shift tidak dikenal ('+rawShift+').');
+          if(seen.has(key)) errors.push('Baris '+(index+2)+': email dan tanggal duplikat ('+email+', '+date+').');
+          seen.add(key);
+          return {user_id:profile?.id||null,email,date,shift_choice:shift,row_number:index+2};
+        }).filter(x=>x.email||x.date||x.shift_choice);
+        if(errors.length){preview.textContent=errors.slice(0,20).join('\n')+(errors.length>20?'\nDan '+(errors.length-20)+' kesalahan lainnya.':'');bulkShiftImportRows=[];return;}
+        preview.innerHTML='<b>'+bulkShiftImportRows.length+' jadwal shift siap diimpor.</b><br>Semua baris disimpan sebagai shift Disetujui. Jadwal pada pegawai dan tanggal yang sama akan diperbarui.';
+        processBtn.style.display='inline-block';
+      } catch(err){preview.textContent='Gagal membaca file: '+(err.message||err);}
+    }
+    async function importBulkShiftRows() {
+      const btn=document.getElementById('adminBulkShiftImportBtn'), result=document.getElementById('adminBulkShiftResult');
+      if(userProfile?.role!=='superadmin') return alert('Akses khusus Super Admin.');
+      if(!bulkShiftImportRows.length) return alert('Periksa file shift terlebih dahulu.');
+      if(!confirm('Impor '+bulkShiftImportRows.length+' jadwal shift? Jadwal pada pegawai dan tanggal yang sama akan diperbarui.')) return;
+      btn.disabled=true; result.textContent='Memproses jadwal shift...';
+      let created=0,updated=0,failed=[];
+      try {
+        for(const row of bulkShiftImportRows){
+          try{
+            const {data:existing,error:findError}=await supabaseClient.from('requests').select('id').eq('type','shift').eq('user_id',row.user_id).eq('date',row.date).limit(1).maybeSingle();
+            if(findError) throw findError;
+            const payload={user_id:row.user_id,type:'shift',shift_choice:row.shift_choice,date:row.date,end_date:row.date,status:'Disetujui',description:'Diimpor oleh Super Admin melalui Pusat Data & Administrasi.'};
+            if(existing?.id){const {error}=await supabaseClient.from('requests').update(payload).eq('id',existing.id);if(error)throw error;updated++;}
+            else{const {error}=await supabaseClient.from('requests').insert([payload]);if(error)throw error;created++;}
+          }catch(err){failed.push('Baris '+row.row_number+' ('+row.email+'): '+(err.message||err));}
+        }
+        result.textContent='Import selesai. Jadwal baru: '+created+'. Jadwal diperbarui: '+updated+'. Gagal: '+failed.length+'.'+(failed.length?'\n'+failed.join('\n'):'');
+        await refreshAdminAttendanceAndShift();
+      }catch(err){result.textContent='Import gagal: '+(err.message||err);}finally{btn.disabled=false;}
+    }
+
     let bulkDeleteUserRows = [];
     let bulkDeleteMatched = [];
     async function previewBulkDeleteUsers() {
@@ -3612,7 +3738,11 @@
 }
     async function simpanPengaturanUser(targetUserId) {
       const roleBaru = document.getElementById(`role_${targetUserId}`).value;
-      const unitBaru = document.getElementById(`unit_${targetUserId}`).value;
+      const unitBaru = document.getElementById(`unit_${targetUserId}`).value.trim();
+      const employeeIdBaru = document.getElementById(`employeeId_${targetUserId}`).value.trim();
+      const phoneBaru = document.getElementById(`phone_${targetUserId}`).value.trim();
+      const jobPositionBaru = document.getElementById(`jobPosition_${targetUserId}`).value;
+      const jobLevelBaru = document.getElementById(`jobLevel_${targetUserId}`).value;
       const saldoBaru = parseInt(document.getElementById(`saldo_${targetUserId}`).value) || 0;
       const saldoTahunanBaru = parseInt(document.getElementById(`saldoTahunan_${targetUserId}`).value) || 0;
       const saldoCutiBesarBaru = parseInt(document.getElementById(`saldoBesar_${targetUserId}`).value) || 0;
@@ -3630,7 +3760,11 @@
 
       const updateData = {
         role: roleBaru,
+        employee_id: employeeIdBaru || null,
+        phone_number: phoneBaru || null,
         unit_kerja: unitBaru,
+        job_position: jobPositionBaru || null,
+        job_level: jobLevelBaru || null,
         saldo_cuti_kompensasi: saldoBaru,
         saldo_cuti_tahunan: saldoTahunanBaru,
         saldo_cuti_besar: saldoCutiBesarBaru,
@@ -3649,7 +3783,7 @@
         return;
       }
 
-      status.innerHTML = "<span style='color:green'>Data pengguna, masa kerja & saldo cuti berhasil diperbarui!</span>";
+      status.innerHTML = "<span style='color:green'>Data akun, posisi, tingkatan, masa kerja, approval line, dan saldo cuti berhasil diperbarui!</span>";
       document.getElementById(`resetPwd_${targetUserId}`).value = '';
       await muatMenuSuperAdmin();
     }
