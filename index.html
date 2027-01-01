@@ -312,7 +312,7 @@
         <button type="button" data-admin-page="dashboard" onclick="switchAdminPage('dashboard')">Dashboard</button>
         <button type="button" data-admin-page="employees" onclick="switchAdminPage('employees')">Employee Directory</button>
         <button type="button" data-admin-page="data" onclick="switchAdminPage('data')">Pusat Data &amp; Administrasi</button>
-        <button type="button" data-admin-page="approvals" onclick="switchAdminPage('approvals')">Pusat Persetujuan</button>
+        <button type="button" data-admin-page="approvals" onclick="switchAdminPage('approvals')">Pengajuan Kehadiran</button>
         <button type="button" data-admin-page="attendance" onclick="switchAdminPage('attendance')">Kehadiran &amp; Shift</button>
         <button type="button" data-admin-page="overtime" onclick="switchAdminPage('overtime')">Pengajuan Lembur</button>
         <button type="button" data-admin-page="leave" onclick="switchAdminPage('leave')">Pengajuan Cuti</button>
@@ -541,7 +541,7 @@
 
       <!-- TAB PERSETUJUAN PERMOHONAN -->
       <div id="tabApprove" class="hidden">
-        <h4 style="margin-bottom:8px;">Daftar Pengajuan Anggota / Bawahan</h4>
+        <h4 style="margin-bottom:8px;">Pengajuan Kehadiran Pegawai</h4>
 
         <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:10px; text-align:left;">
           <label for="approvalSearchInput" style="font-size:11px; font-weight:bold; display:block;">Pencarian:</label>
@@ -588,7 +588,7 @@
         <div class="admin-quick-grid">
           <button type="button" class="admin-quick-link" onclick="switchAdminPage('employees')"><b>Employee Directory</b><span>Cari pegawai dan buka pengaturan akun individual.</span></button>
           <button type="button" class="admin-quick-link" onclick="switchAdminPage('data')"><b>Pusat Data &amp; Administrasi</b><span>Import pegawai dan shift, serta ekspor laporan HR.</span></button>
-          <button type="button" class="admin-quick-link" onclick="switchAdminPage('approvals')><b>Pusat Persetujuan</b><span>Setujui atau tolak semua jenis pengajuan.</span></button>
+          <button type="button" class="admin-quick-link" onclick="switchAdminPage('approvals')"><b>Pengajuan Kehadiran</b><span>Periksa dan setujui atau tolak klaim presensi pegawai.</span></button>
           <button type="button" class="admin-quick-link" onclick="switchAdminPage('attendance')"><b>Kehadiran &amp; Shift</b><span>Lihat rekap bulanan, jadwal, dan edit presensi atau shift.</span></button>
           <button type="button" class="admin-quick-link" onclick="switchAdminPage('leave')"><b>Pengajuan Cuti</b><span>Periksa, setujui, tolak, dan kelola pembatalan cuti.</span></button>
           <button type="button" class="admin-quick-link" onclick="switchAdminPage('overtime')"><b>Pengajuan Lembur</b><span>Periksa dan kelola pengajuan lembur seluruh pegawai.</span></button>
@@ -2390,6 +2390,8 @@
       try {
         [reqs, profilesData] = await Promise.all([ambilSemua('requests', q => q.eq('status',selectedStatus)),ambilSemua('profiles')]);
         reqs.sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)));
+        // Mode Super Admin: halaman ini khusus klaim presensi. Cuti dan lembur ada di halaman masing-masing.
+        if (isSuperAdmin) reqs = reqs.filter(r => r.type === 'claim_absen');
       } catch (err) {
         list.textContent = 'Gagal memuat: ' + (err.message || err);
         return;
