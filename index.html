@@ -1014,7 +1014,7 @@
 
         <h4 style="margin:14px 0 6px;">Upload dan Update Data Pegawai Massal</h4>
         <div style="background:#f8fafc;padding:10px;border:1px solid #e2e8f0;border-radius:8px;text-align:left;margin-bottom:12px;">
-          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel dengan kolom Employee ID, Full Name, Organization, Posisi (Job Position), Tingkatan (Job Level), Join Date, End Date, Email, Approval Line, Saldo Cuti Tahunan, Saldo Cuti Kompensasi, dan Saldo Cuti Besar. Email baru dibuatkan akun dengan password awal <b>123456</b>; email existing akan memperbarui data pegawai tanpa mengubah password, role akses, atau ID akun. Kolom saldo yang dikosongkan pada akun existing tidak akan menimpa saldo saat ini.</small>
+          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel dengan kolom Employee ID, Full Name, Organization, Posisi (Job Position), Tingkatan (Job Level), Join Date, End Date, Email, Approval Line, Saldo Cuti Tahunan, Saldo Cuti Kompensasi, dan Saldo Cuti Besar. Email baru dibuatkan akun dengan password awal <b>#merajut2027</b>; email existing akan memperbarui data pegawai tanpa mengubah password, role akses, atau ID akun. Kolom saldo yang dikosongkan pada akun existing tidak akan menimpa saldo saat ini.</small>
           <button type="button" class="btn-secondary" onclick="downloadBulkEmployeeTemplate()" style="margin-bottom:8px;">Unduh Template Data Kepegawaian</button>
           <input type="file" id="adminBulkUserFile" accept=".xlsx,.xls" style="font-size:11px;">
           <button type="button" class="btn-purple" id="adminBulkPreviewBtn" onclick="previewBulkUsers()">Periksa File dan Tampilkan Ringkasan</button>
@@ -4357,7 +4357,7 @@
       const result=document.getElementById('adminBulkResult');
       if(userProfile?.role!=='superadmin') return alert('Akses khusus Super Admin.');
       if(!bulkUserRows.length) return alert('Periksa file terlebih dahulu.');
-      if(!confirm('Proses '+bulkUserRows.length+' data pegawai? Akun baru akan dibuat dengan password 123456, sedangkan akun existing diperbarui tanpa mengubah password dan role akses.')) return;
+      if(!confirm('Proses '+bulkUserRows.length+' data pegawai? Akun baru akan dibuat dengan password #merajut2027, sedangkan akun existing diperbarui tanpa mengubah password dan role akses.')) return;
       btn.disabled=true; result.textContent='Memproses pembuatan akun, pembaruan data pegawai, saldo cuti, dan Approval Line...';
       try {
         const {data:{session}}=await supabaseClient.auth.getSession();
