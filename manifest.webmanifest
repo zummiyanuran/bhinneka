@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "BHINNEKA | Komnas Perempuan",
+  "short_name": "BHINNEKA",
+  "description": "Merawat Keberagaman, Menumbuhkan Potensi. Human Resource Management & Development System Komnas Perempuan.",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f2fa",
+  "theme_color": "#60358b",
+  "icons": [
+    {
+      "src": "./icons/bhinneka-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/bhinneka-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
