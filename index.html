@@ -665,6 +665,21 @@
           <div id="adminBulkShiftResult" class="admin-record-detail" role="status"></div>
         </div>
 
+        <div class="employee-detail-section">
+          <h4>Update Saldo Cuti Massal</h4>
+          <p class="admin-record-meta">Unggah Excel untuk memperbarui saldo Cuti Tahunan, Cuti Kompensasi, dan Cuti Besar banyak pegawai sekaligus. Cocokkan berdasarkan email. Kolom saldo yang dikosongkan tidak akan diubah.</p>
+          <div class="admin-actions" style="margin:8px 0 12px;">
+            <button type="button" class="btn-secondary" onclick="downloadBulkLeaveTemplate()">Unduh Template Excel</button>
+          </div>
+          <input type="file" id="adminBulkLeaveFile" accept=".xlsx,.xls">
+          <div class="admin-actions">
+            <button type="button" class="btn-purple" id="adminBulkLeavePreviewBtn" onclick="previewBulkLeaveUpdate()">Periksa File Saldo Cuti</button>
+            <button type="button" class="btn-secondary" id="adminBulkLeaveUpdateBtn" style="display:none;" onclick="applyBulkLeaveUpdate()">Simpan Update Saldo Cuti</button>
+          </div>
+          <div id="adminBulkLeavePreview" class="admin-record-detail" role="status" aria-live="polite"></div>
+          <div id="adminBulkLeaveResult" class="admin-record-detail" role="status" aria-live="polite"></div>
+        </div>
+
 
         <div class="employee-detail-section">
           <h4>Administrasi Akun &amp; Pengelolaan Massal</h4>
@@ -3590,6 +3605,133 @@
         result.textContent='Import selesai. Jadwal baru: '+created+'. Jadwal diperbarui: '+updated+'. Gagal: '+failed.length+'.'+(failed.length?'\n'+failed.join('\n'):'');
         await refreshAdminAttendanceAndShift();
       }catch(err){result.textContent='Import gagal: '+(err.message||err);}finally{btn.disabled=false;}
+    }
+
+    let bulkLeaveUpdateRows = [];
+
+    function downloadBulkLeaveTemplate() {
+      if (userProfile?.role !== 'superadmin') return alert('Akses khusus Super Admin.');
+      if (!window.XLSX) return alert('Pustaka Excel belum tersedia.');
+      const rows = [{
+        'Email': 'pegawai@komnasperempuan.go.id',
+        'Cuti Tahunan': 12,
+        'Cuti Kompensasi': 0,
+        'Cuti Besar': 0
+      }];
+      const ws = XLSX.utils.json_to_sheet(rows);
+      ws['!cols'] = [{wch:36},{wch:18},{wch:20},{wch:16}];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Update Saldo Cuti');
+      XLSX.writeFile(wb, 'Template_Update_Saldo_Cuti_BHINNEKA.xlsx');
+    }
+
+    async function previewBulkLeaveUpdate() {
+      const input = document.getElementById('adminBulkLeaveFile');
+      const preview = document.getElementById('adminBulkLeavePreview');
+      const processBtn = document.getElementById('adminBulkLeaveUpdateBtn');
+      const result = document.getElementById('adminBulkLeaveResult');
+      bulkLeaveUpdateRows = [];
+      processBtn.style.display = 'none';
+      preview.textContent = '';
+      result.textContent = '';
+      if (userProfile?.role !== 'superadmin') return preview.textContent = 'Akses khusus Super Admin.';
+      if (!input.files?.[0]) return preview.textContent = 'Pilih file Excel terlebih dahulu.';
+      try {
+        if (!window.XLSX) throw new Error('Pustaka Excel belum tersedia.');
+        if (!window.adminEmployeesCache?.length) await muatMenuSuperAdmin();
+        const profiles = window.adminEmployeesCache || [];
+        if (!profiles.length) throw new Error('Data pegawai belum berhasil dimuat.');
+        const wb = XLSX.read(await input.files[0].arrayBuffer(), {type:'array', cellDates:true});
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, {defval:'', raw:true});
+        if (!rows.length) throw new Error('File tidak memiliki baris data.');
+        const get = (row, aliases) => {
+          const key = Object.keys(row).find(k => aliases.includes(bulkNormalizeHeader(k)));
+          return key ? row[key] : '';
+        };
+        const errors = [], seen = new Set();
+        bulkLeaveUpdateRows = rows.map((row,index) => {
+          const email = String(get(row,['email','addressemail','alamatemail']) || '').trim().toLowerCase();
+          const profile = profiles.find(p => String(p.email || '').trim().toLowerCase() === email);
+          const fields = [
+            ['saldo_cuti_tahunan', get(row,['cutitahunan','saldocutitahunan','ct']), 'Cuti Tahunan'],
+            ['saldo_cuti_kompensasi', get(row,['cutikompensasi','saldocutikompensasi','ckomp']), 'Cuti Kompensasi'],
+            ['saldo_cuti_besar', get(row,['cutibesar','saldocutibesar','cb']), 'Cuti Besar']
+          ];
+          const values = {};
+          let provided = 0;
+          fields.forEach(([key,raw,label]) => {
+            if (raw === '' || raw === null || raw === undefined) return;
+            const value = typeof raw === 'number' ? raw : Number(String(raw).trim().replace(',','.'));
+            if (!Number.isFinite(value) || value < 0) errors.push('Baris '+(index+2)+': '+label+' harus berupa angka nol atau lebih.');
+            else { values[key] = value; provided++; }
+          });
+          if (!email) errors.push('Baris '+(index+2)+': Email wajib diisi.');
+          if (email && !profile) errors.push('Baris '+(index+2)+': email tidak ditemukan ('+email+').');
+          if (email && seen.has(email)) errors.push('Baris '+(index+2)+': email duplikat ('+email+').');
+          if (email) seen.add(email);
+          if (!provided) errors.push('Baris '+(index+2)+': isi minimal satu kolom saldo cuti.');
+          return {
+            email,
+            user_id: profile?.id || null,
+            name: profile?.nama_lengkap || profile?.full_name || email,
+            values,
+            before: {
+              saldo_cuti_tahunan: Number(profile?.saldo_cuti_tahunan ?? 0),
+              saldo_cuti_kompensasi: Number(profile?.saldo_cuti_kompensasi ?? 0),
+              saldo_cuti_besar: Number(profile?.saldo_cuti_besar ?? 0)
+            },
+            row_number: index+2
+          };
+        }).filter(x => x.email);
+        if (errors.length) {
+          preview.textContent = errors.slice(0,25).join('\n') + (errors.length>25?'\nDan '+(errors.length-25)+' kesalahan lainnya.':'');
+          bulkLeaveUpdateRows = [];
+          return;
+        }
+        const label = (key) => ({saldo_cuti_tahunan:'CT',saldo_cuti_kompensasi:'CKOMP',saldo_cuti_besar:'CB'})[key];
+        const lines = bulkLeaveUpdateRows.slice(0,30).map(row => {
+          const changes = Object.keys(row.values).map(key => label(key)+': '+row.before[key]+' → '+row.values[key]).join(', ');
+          return row.name+' ('+row.email+') | '+changes;
+        });
+        preview.innerHTML = '<b>'+bulkLeaveUpdateRows.length+' pegawai siap diperbarui.</b><br>Nilai yang diisi akan menggantikan saldo saat ini, bukan menambahkannya. Kolom kosong tetap dipertahankan.' +
+          '<div style="margin-top:8px;white-space:pre-line;">'+lines.map(x=>esc(x)).join('\n')+'</div>' +
+          (bulkLeaveUpdateRows.length>30?'<small>Menampilkan 30 baris pertama dari '+bulkLeaveUpdateRows.length+' pegawai.</small>':'');
+        processBtn.style.display = 'inline-block';
+      } catch(err) {
+        preview.textContent = 'Gagal membaca file: '+(err.message||err);
+        bulkLeaveUpdateRows = [];
+      }
+    }
+
+    async function applyBulkLeaveUpdate() {
+      const btn = document.getElementById('adminBulkLeaveUpdateBtn');
+      const result = document.getElementById('adminBulkLeaveResult');
+      if (userProfile?.role !== 'superadmin') return alert('Akses khusus Super Admin.');
+      if (!bulkLeaveUpdateRows.length) return alert('Periksa file saldo cuti terlebih dahulu.');
+      if (!confirm('Perbarui saldo cuti '+bulkLeaveUpdateRows.length+' pegawai? Nilai pada Excel akan menggantikan saldo saat ini.')) return;
+      btn.disabled = true;
+      result.textContent = 'Memperbarui saldo cuti...';
+      let updated = 0, failed = [];
+      try {
+        for (const row of bulkLeaveUpdateRows) {
+          try {
+            const {error} = await supabaseClient.from('profiles').update(row.values).eq('id',row.user_id);
+            if (error) throw error;
+            updated++;
+          } catch(err) {
+            failed.push('Baris '+row.row_number+' ('+row.email+'): '+(err.message||err));
+          }
+        }
+        result.textContent = 'Update selesai. Berhasil: '+updated+'. Gagal: '+failed.length+'.' + (failed.length?'\n'+failed.join('\n'):'');
+        if (typeof muatMenuSuperAdmin === 'function') await muatMenuSuperAdmin();
+        bulkLeaveUpdateRows = [];
+        btn.style.display = 'none';
+      } catch(err) {
+        result.textContent = 'Update gagal: '+(err.message||err);
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     let bulkDeleteUserRows = [];
