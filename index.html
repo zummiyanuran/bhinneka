@@ -994,7 +994,7 @@
       document.getElementById('adminWorkspaceNav').classList.toggle('hidden', superAdminMode !== 'admin');
       const personalIds=['tabAbsen','tabRekapSaya','tabShift','tabAjukanPresensi','tabCuti','tabLembur','tabTukarShift','tabApprove','tabRekan','tabProfil'];
       personalIds.forEach(id=>document.getElementById(id)?.classList.toggle('hidden',superAdminMode==='admin'));
-      ['adminPageOvertime','adminPageAttendance','adminPageLeave','tabAdmin','tabApprove'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
+      ['adminPageOvertime','adminPageAttendance','adminPageLeave','adminPageEmployees','tabApprove'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
       if(superAdminMode==='user') switchTab('absen'); else switchAdminPage('dashboard');
       document.getElementById('modeUserBtn').classList.toggle('active',superAdminMode==='user');
       document.getElementById('modeAdminBtn').classList.toggle('active',superAdminMode==='admin');
