@@ -814,11 +814,9 @@
           <div><b>Tanggal Bergabung:</b> <span id="profileTanggalBergabungText">-</span></div>
           <div><b>Tanggal Berakhir:</b> <span id="profileTanggalBerakhirText">-</span></div>
           <div><b>Saldo Cuti Tahunan (CT):</b> <span id="profileSaldoTahunanText">0 Hari</span></div>
-          <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><b style="display:block;margin-bottom:6px;">Riwayat Saldo Cuti</b><div id="profileSaldoTahunanHistory"></div></div>
           <div><b>Saldo Cuti Kompensasi (CKOMP):</b> <span id="profileSaldoText">0 Hari</span></div>
           <div><b>Aktif sejak:</b> <span id="profileSaldoKompAktif">Belum ditetapkan</span></div>
           <div><b>Kedaluwarsa pada:</b> <span id="profileSaldoKompExpiry">Belum ditetapkan</span></div>
-          <div id="profileSaldoKompHistory" style="margin-top:8px;"></div>
           <div><b>Saldo Cuti Besar (CB):</b> <span id="profileSaldoBesarText">0 Hari</span></div>
         </div>
 
@@ -1926,7 +1924,6 @@
         const validKompBatches = (kompBatches || []).filter(b => Number(b.remaining_days) > 0 && b.expires_on >= new Date().toISOString().slice(0,10));
         data.saldo_cuti_kompensasi = validKompBatches.reduce((sum,b)=>sum+Number(b.remaining_days||0),0);
         userProfile = data;
-        muatRiwayatSaldoTahunan(data.id, 'profileSaldoTahunanHistory', false);
         const nama = data.nama_lengkap || data.full_name || currentUser.email;
         const role = data.role || 'staf_divisi';
         const roleText = formatRoleLabel(role);
@@ -1938,10 +1935,6 @@
         const saldoKompTanggalBelumDiatur = false;
         const saldoKompSudahKedaluwarsa = false;
         const saldoCutiKompensasi = Number(data.saldo_cuti_kompensasi || 0);
-        const historyEl = document.getElementById('profileSaldoKompHistory');
-        if (historyEl) historyEl.innerHTML = validKompBatches.length
-          ? '<b>Rincian saldo CKOMP:</b><ul style="margin:6px 0 0 18px;">' + validKompBatches.map(b => '<li>' + Number(b.remaining_days) + ' hari tersisa dari ' + Number(b.granted_days) + ' hari · aktif ' + tampilkanTanggalKepegawaian(b.active_from) + ' · kedaluwarsa ' + tampilkanTanggalKepegawaian(b.expires_on) + '</li>').join('') + '</ul>'
-          : '<small>Belum ada saldo Cuti Kompensasi aktif.</small>';
         const saldoTahunan = data.saldo_cuti_tahunan !== undefined ? data.saldo_cuti_tahunan : 0;
         const saldoCutiBesar = Number(data.saldo_cuti_besar || 0);
 
