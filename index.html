@@ -128,27 +128,30 @@
     .time24-select { min-height:48px; cursor:pointer; }
     .time24-select:focus { outline:2px solid #8b5cf6; outline-offset:1px; }
 
-    .rekan-profile-card{padding:0!important;overflow:hidden;border:1px solid #e8deef;border-radius:14px;background:#fff}
-    .rekan-profile-trigger{display:flex;align-items:center;gap:12px;width:100%;padding:13px 15px;border:0;background:transparent;color:#38264a;text-align:left;cursor:pointer}
+    .rekan-profile-card{padding:0!important;overflow:hidden;border:1px solid #e8e2ee;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(55,35,75,.035);transition:border-color .2s,box-shadow .2s}
+    .rekan-profile-card:has(.rekan-profile-trigger[aria-expanded="true"]){border-color:#cdb8df;box-shadow:0 8px 22px rgba(73,42,103,.09)}
+    .rekan-profile-trigger{display:flex;align-items:center;gap:14px;width:100%;padding:16px 18px;border:0;background:linear-gradient(110deg,#fff 0%,#fcfaff 100%);color:#38264a;text-align:left;cursor:pointer}
     .rekan-profile-trigger:hover{background:#faf7fc}
-    .rekan-profile-avatar{width:46px;height:46px;flex:0 0 46px;border-radius:50%;object-fit:cover;background:#eee7f3}
-    .rekan-profile-heading{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
-    .rekan-profile-heading b{font-size:14px;overflow-wrap:anywhere}
-    .rekan-profile-heading small{font-size:12px;color:#6b5c76}
-    .rekan-profile-chevron{font-size:22px;color:#60358b;transition:transform .2s}
+    .rekan-profile-avatar{width:52px;height:52px;flex:0 0 52px;border-radius:15px;object-fit:cover;background:#eee7f3;box-shadow:0 0 0 3px #f1eaf7}
+    .rekan-profile-heading{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+    .rekan-profile-heading b{font-size:15px;line-height:1.3;overflow-wrap:anywhere;color:#352344}
+    .rekan-profile-heading small{font-size:11px;color:#83758e}
+    .rekan-profile-chevron{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#f2ebf8;color:#60358b;font-size:19px;transition:transform .2s}
     .rekan-profile-trigger[aria-expanded="true"] .rekan-profile-chevron{transform:rotate(180deg)}
-    .rekan-profile-details{padding:0 15px 15px 73px}
+    .rekan-profile-details{padding:3px 18px 18px 84px}
     .rekan-profile-details[hidden]{display:none}
-    .rekan-info-badges{display:flex;flex-wrap:wrap;gap:8px}
-    .rekan-info-badge{display:inline-flex;flex-direction:column;gap:3px;max-width:100%;padding:8px 11px;border:1px solid;border-radius:10px}
-    .rekan-info-badge small{font-size:9px;font-weight:800;letter-spacing:.06em;opacity:.75}
-    .rekan-info-badge b{font-size:12px;overflow-wrap:anywhere}
-    .rekan-info-purple{background:#f4edfb;border-color:#dfcbed;color:#60358b}
-    .rekan-info-blue{background:#edf5ff;border-color:#cfe2fb;color:#285b91}
-    .rekan-info-pink{background:#fff0f6;border-color:#f4d1e0;color:#9b416b}
-    .rekan-info-neutral{background:#f5f6f8;border-color:#e1e4e8;color:#475569}
-    .rekan-contact-details{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;color:#64748b;font-size:11px;overflow-wrap:anywhere}
-    @media(max-width:600px){.rekan-profile-details{padding-left:15px}.rekan-info-badge{flex:1 1 42%}}
+    .rekan-details-caption{margin:0 0 10px;color:#8b7b98;font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
+    .rekan-info-badges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .rekan-info-badge{display:flex;align-items:flex-start;gap:11px;min-width:0;padding:12px 13px;border:1px solid #ece7f1;border-radius:12px;background:#fbfafc}
+    .rekan-info-icon{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:10px;background:#f0e8f7;color:#654183;font-size:15px}
+    .rekan-info-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+    .rekan-info-copy small{font-size:9px;font-weight:800;letter-spacing:.08em;color:#93869d;text-transform:uppercase}
+    .rekan-info-copy b{font-size:12px;line-height:1.45;color:#40334d;overflow-wrap:anywhere}
+    .rekan-info-badge:nth-child(2) .rekan-info-icon{background:#eaf2fc;color:#426b9b}
+    .rekan-info-badge:nth-child(3) .rekan-info-icon{background:#fcecf3;color:#a05276}
+    .rekan-info-badge:nth-child(4) .rekan-info-icon{background:#edf4ef;color:#4e8064}
+    .rekan-info-badge:nth-child(5) .rekan-info-icon{background:#fff3e5;color:#a66b2c}
+    @media(max-width:600px){.rekan-profile-details{padding:2px 13px 15px}.rekan-profile-trigger{padding:13px}.rekan-info-badges{grid-template-columns:1fr}.rekan-profile-avatar{width:46px;height:46px;flex-basis:46px}}
     .employee-directory-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 16px}
     .employee-directory-summary>div{padding:13px 15px;border:1px solid #e8deef;border-radius:12px;background:#faf7fc}
     .employee-directory-summary strong{display:block;color:#60358b;font-size:22px}
@@ -4318,34 +4321,31 @@
       if (data && data.length > 0) {
         list.innerHTML = data.map((r,index) => {
           const namaRekan = r.nama_lengkap || r.full_name || 'Pegawai';
-          const posisiRekan = String(r.job_position || r.posisi || '').trim() || 'Posisi belum diisi';
-          const tingkatanRekan = String(r.job_level || r.level_jabatan || '').trim() || 'Tingkatan belum diisi';
-          const unitRekan = String(r.unit_kerja || '').trim() || 'Unit belum diisi';
-          const emailRekan = String(r.email || '').trim() || '-';
-          const phoneRekan = String(r.phone_number || '').trim() || '-';
-          const employeeId = String(r.employee_id || '').trim() || '-';
+          const posisiRekan = String(r.job_position || r.posisi || '').trim() || 'Belum diisi';
+          const tingkatanRekan = String(r.job_level || r.level_jabatan || '').trim() || 'Belum diisi';
+          const unitRekan = String(r.unit_kerja || '').trim() || 'Belum diisi';
+          const employeeId = String(r.employee_id || '').trim() || 'Belum diisi';
+          const approvalLine = String(r.approval_line_name || '').trim() || 'Belum ditetapkan';
           const avatarRekan = (r.avatar_url && r.avatar_url.trim() !== "")
             ? r.avatar_url
             : `https://ui-avatars.com/api/?name=${encodeURIComponent(namaRekan)}&background=60358b&color=fff`;
           const detailId = 'rekan-detail-'+index;
-          const badge = (label,value,kind='purple') => `<span class="rekan-info-badge rekan-info-${kind}"><small>${label}</small><b>${esc(value)}</b></span>`;
+          const info = (label,value,icon) => `<div class="rekan-info-badge"><span class="rekan-info-icon" aria-hidden="true">${icon}</span><span class="rekan-info-copy"><small>${label}</small><b>${esc(value)}</b></span></div>`;
           return `
             <div class="list-item rekan-profile-card">
               <button type="button" class="rekan-profile-trigger" aria-expanded="false" aria-controls="${detailId}" data-rekan-detail="${detailId}">
                 <img src="${esc(avatarRekan)}" alt="" class="rekan-profile-avatar">
-                <span class="rekan-profile-heading"><b>${esc(namaRekan)}</b><small>${esc(posisiRekan)}</small></span>
+                <span class="rekan-profile-heading"><b>${esc(namaRekan)}</b><small>Lihat informasi kepegawaian</small></span>
                 <span class="rekan-profile-chevron" aria-hidden="true">⌄</span>
               </button>
               <div class="rekan-profile-details" id="${detailId}" hidden>
+                <p class="rekan-details-caption">Informasi Kepegawaian</p>
                 <div class="rekan-info-badges">
-                  ${badge('POSISI',posisiRekan,'purple')}
-                  ${badge('TINGKATAN',tingkatanRekan,'blue')}
-                  ${badge('UNIT KERJA',unitRekan,'pink')}
-                  ${badge('EMPLOYEE ID',employeeId,'neutral')}
-                </div>
-                <div class="rekan-contact-details">
-                  <span>✉️ ${esc(emailRekan)}</span>
-                  <span>📞 ${esc(phoneRekan)}</span>
+                  ${info('Employee ID',employeeId,'▤')}
+                  ${info('Posisi',posisiRekan,'▣')}
+                  ${info('Tingkatan',tingkatanRekan,'◆')}
+                  ${info('Unit Kerja',unitRekan,'⌂')}
+                  ${info('Approval Line',approvalLine,'↗')}
                 </div>
               </div>
             </div>
@@ -4364,7 +4364,7 @@
       }
     }
 
-    function filterRekanList() {
+        function filterRekanList() {
       const keyword = (document.getElementById('rekanSearchInput')?.value || '').trim().toLowerCase();
 
       if (!keyword) {
@@ -4386,9 +4386,15 @@
     }
 
     async function muatRekan() {
-      const { data } = await supabaseClient.from('profiles').select('*');
-      listSupervisors = data || [];
-      dataRekan = data || [];
+      const { data, error } = await supabaseClient.from('profiles').select('*');
+      if (error) {
+        document.getElementById('rekanList').innerHTML = "<small style='color:#b91c1c;'>Gagal memuat daftar rekan.</small>";
+        return;
+      }
+      const profiles = data || [];
+      const namaAtasan = new Map(profiles.map(p => [p.id, p.nama_lengkap || p.full_name || 'Tanpa nama']));
+      listSupervisors = profiles;
+      dataRekan = profiles.map(p => ({...p, approval_line_name: p.supervisor_id ? (namaAtasan.get(p.supervisor_id) || 'Data atasan tidak ditemukan') : 'Belum ditetapkan'}));
 
       const searchInput = document.getElementById('rekanSearchInput');
       if (searchInput) searchInput.value = '';
