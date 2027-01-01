@@ -411,6 +411,36 @@
     .guide-launcher.guide-icon-only:focus-visible{outline:3px solid #d7b7f0;outline-offset:3px}
     @media(max-width:600px){.guide-launcher.guide-icon-only{width:36px;height:36px;min-width:36px;margin:8px 0 12px}}
 
+  
+    /* Letakkan ikon Tutorial sejajar vertikal dengan Chatbot dan Assist */
+    .guide-launcher.guide-icon-only{
+      position:fixed;
+      right:22px;
+      bottom:134px;
+      z-index:9990;
+      display:grid;
+      place-items:center;
+      width:46px;
+      height:46px;
+      min-width:46px;
+      margin:0;
+      padding:0;
+      border:2px solid rgba(255,255,255,.9);
+      border-radius:50%;
+      background:#f7f1fb;
+      color:#563477;
+      box-shadow:0 4px 14px rgba(70,35,100,.18);
+    }
+    @media(max-width:600px){
+      .guide-launcher.guide-icon-only{
+        right:14px;
+        bottom:124px;
+        width:44px;
+        height:44px;
+        min-width:44px;
+      }
+    }
+
   </style>
 </head>
 <body>
