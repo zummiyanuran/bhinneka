@@ -923,7 +923,7 @@
             <small style="color:#6b5c76;">Berlaku untuk Presensi, Lembur, dan Jadwal Shift. Data Cuti dan Buku Besar Cuti mencakup seluruh periode.</small>
           </div>
           <div class="admin-actions">
-            <button type="button" class="btn-excel" onclick="exportDataKepegawaian()">Ekspor Data Kepegawaian</button>
+            <button type="button" id="adminExportEmployees" class="btn-excel" onclick="exportDataKepegawaian()">Ekspor Data Kepegawaian</button>
             <button type="button" class="btn-excel" onclick="exportToExcel()">Ekspor Presensi Excel</button>
             <button type="button" class="btn-pdf" onclick="exportToPDF()">Ekspor Presensi PDF</button>
             <button type="button" class="btn-excel" onclick="exportLemburToExcel()">Ekspor Lembur Excel</button>
@@ -3467,7 +3467,7 @@
         const rows = [];
         for (let offset = 0; ; offset += 500) {
           const { data, error } = await supabaseClient.from('profiles')
-            .select('id,nama_lengkap,full_name,email,phone_number,role,employee_id,job_position,job_level,unit_kerja,supervisor_id,tanggal_bergabung,tanggal_berakhir,saldo_cuti_tahunan,saldo_cuti_kompensasi,saldo_cuti_kompensasi_aktif_sejak,saldo_cuti_kompensasi_kedaluwarsa_pada,saldo_cuti_besar')
+            .select('id,nama_lengkap,full_name,email,phone_number,role,employee_id,job_position,job_level,unit_kerja,supervisor_id,tanggal_bergabung,tanggal_berakhir,agama,jenis_kelamin,saldo_cuti_tahunan,saldo_cuti_kompensasi,saldo_cuti_kompensasi_aktif_sejak,saldo_cuti_kompensasi_kedaluwarsa_pada,saldo_cuti_besar')
             .order('id').range(offset, offset + 499);
           if (error) throw error;
           rows.push(...(data || []));
