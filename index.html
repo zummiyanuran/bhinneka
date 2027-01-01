@@ -791,6 +791,8 @@
           <div><b>Tanggal Berakhir:</b> <span id="profileTanggalBerakhirText">-</span></div>
           <div><b>Saldo Cuti Tahunan (CT):</b> <span id="profileSaldoTahunanText">0 Hari</span></div>
           <div><b>Saldo Cuti Kompensasi (CKOMP):</b> <span id="profileSaldoText">0 Hari</span></div>
+          <div><b>Aktif sejak:</b> <span id="profileSaldoKompAktif">Belum ditetapkan</span></div>
+          <div><b>Kedaluwarsa pada:</b> <span id="profileSaldoKompExpiry">Belum ditetapkan</span></div>
           <div><b>Saldo Cuti Besar (CB):</b> <span id="profileSaldoBesarText">0 Hari</span></div>
         </div>
 
@@ -1853,7 +1855,12 @@
         const posisiText = String(data.job_position || '').trim() || 'Posisi belum diisi';
         const unit = data.unit_kerja || 'Umum';
         const phone = data.phone_number || '';
-        const saldoCutiKompensasi = data.saldo_cuti_kompensasi || 0;
+        const saldoKompAktifSejak = data.saldo_cuti_kompensasi_aktif_sejak || null;
+        const saldoKompKedaluwarsa = data.saldo_cuti_kompensasi_kedaluwarsa_pada || null;
+        const hariIniKomp = new Date().toISOString().slice(0,10);
+        const saldoKompSudahKedaluwarsa = !!saldoKompKedaluwarsa && hariIniKomp >= saldoKompKedaluwarsa;
+        const saldoKompTanggalBelumDiatur = Number(data.saldo_cuti_kompensasi || 0) > 0 && !saldoKompAktifSejak;
+        const saldoCutiKompensasi = saldoKompSudahKedaluwarsa || saldoKompTanggalBelumDiatur ? 0 : Number(data.saldo_cuti_kompensasi || 0);
         const saldoTahunan = data.saldo_cuti_tahunan !== undefined ? data.saldo_cuti_tahunan : 0;
         const saldoCutiBesar = Number(data.saldo_cuti_besar || 0);
 
@@ -1867,10 +1874,14 @@
         document.getElementById('profileTanggalBergabungText').innerText = tampilkanTanggalKepegawaian(data.tanggal_bergabung);
         document.getElementById('profileTanggalBerakhirText').innerText = tampilkanTanggalKepegawaian(data.tanggal_berakhir);
         document.getElementById('profileSaldoText').innerText = `${saldoCutiKompensasi} Hari`;
+        document.getElementById('profileSaldoKompAktif').innerText = saldoKompAktifSejak ? tampilkanTanggalKepegawaian(saldoKompAktifSejak) : 'Belum ditetapkan';
+        document.getElementById('profileSaldoKompExpiry').innerText = saldoKompKedaluwarsa ? tampilkanTanggalKepegawaian(saldoKompKedaluwarsa) + (saldoKompSudahKedaluwarsa ? ' (Kedaluwarsa)' : '') : 'Belum ditetapkan';
         document.getElementById('profileSaldoTahunanText').innerText = `${saldoTahunan} Hari`;
         document.getElementById('profileSaldoBesarText').innerText = `${saldoCutiBesar} Hari`;
         document.getElementById('saldoBesarDisplay').innerText = `🏖️ Cuti Besar (CB): ${saldoCutiBesar} Hari`;
         document.getElementById('saldoCutiDisplay').innerText = `🎁 Cuti Kompensasi (CKOMP): ${saldoCutiKompensasi} Hari`;
+        if (saldoKompTanggalBelumDiatur) document.getElementById('saldoCutiDisplay').innerText += ' · tanggal aktif belum ditetapkan';
+        else if (saldoKompSudahKedaluwarsa) document.getElementById('saldoCutiDisplay').innerText += ' · kedaluwarsa';
         document.getElementById('saldoTahunanDisplay').innerText = `📅 Cuti Tahunan (CT): ${saldoTahunan} Hari`;
 
         // KONTROL OPSI DROPDOWN CUTI BERDASARKAN SALDO
@@ -2063,8 +2074,13 @@
           if (saldoCB < leaveDays) return status.innerHTML = '<span style="color:red">Saldo Cuti Besar tidak mencukupi. Dibutuhkan ' + leaveDays + ' hari, saldo ' + saldoCB + ' hari.</span>'; 
         }
         if (shiftChoice === 'CKOMP') {
-          const saldoK = userProfile?.saldo_cuti_kompensasi || 0;
-          if (Number(saldoK) < leaveDays) return status.innerHTML = '<span style="color:red">Saldo Cuti Kompensasi tidak mencukupi. Dibutuhkan ' + leaveDays + ' hari, saldo ' + saldoK + ' hari.</span>'; 
+          const tanggalAktifK = userProfile?.saldo_cuti_kompensasi_aktif_sejak || null;
+          const tanggalAkhirK = userProfile?.saldo_cuti_kompensasi_kedaluwarsa_pada || null;
+          const todayK = new Date().toISOString().slice(0,10);
+          if (!tanggalAktifK) return status.innerHTML = '<span style="color:red">Tanggal aktif saldo Cuti Kompensasi belum ditetapkan. Hubungi Super Admin.</span>';
+          if (tanggalAkhirK && todayK >= tanggalAkhirK) return status.innerHTML = '<span style="color:red">Saldo Cuti Kompensasi telah kedaluwarsa pada ' + tampilkanTanggalKepegawaian(tanggalAkhirK) + '.</span>';
+          const saldoK = Number(userProfile?.saldo_cuti_kompensasi || 0);
+          if (saldoK < leaveDays) return status.innerHTML = '<span style="color:red">Saldo Cuti Kompensasi tidak mencukupi. Dibutuhkan ' + leaveDays + ' hari, saldo ' + saldoK + ' hari.</span>'; 
         }
       } else if (jenisType === 'lembur') {
         selectedDate = document.getElementById('lemburReqDate').value;
@@ -2544,7 +2560,7 @@
         const rows = [];
         for (let offset = 0; ; offset += 500) {
           const { data, error } = await supabaseClient.from('profiles')
-            .select('id,nama_lengkap,full_name,email,phone_number,role,employee_id,job_position,job_level,unit_kerja,supervisor_id,tanggal_bergabung,tanggal_berakhir,saldo_cuti_tahunan,saldo_cuti_kompensasi,saldo_cuti_besar')
+            .select('id,nama_lengkap,full_name,email,phone_number,role,employee_id,job_position,job_level,unit_kerja,supervisor_id,tanggal_bergabung,tanggal_berakhir,saldo_cuti_tahunan,saldo_cuti_kompensasi,saldo_cuti_kompensasi_aktif_sejak,saldo_cuti_kompensasi_kedaluwarsa_pada,saldo_cuti_besar')
             .order('id').range(offset, offset + 499);
           if (error) throw error;
           rows.push(...(data || []));
@@ -2567,6 +2583,8 @@
           'Tanggal Berakhir': String(p.tanggal_berakhir || ''),
           'Saldo Cuti Tahunan': p.saldo_cuti_tahunan ?? '',
           'Saldo Cuti Kompensasi': p.saldo_cuti_kompensasi ?? '',
+          'CKOMP Aktif Sejak': p.saldo_cuti_kompensasi_aktif_sejak ?? '',
+          'CKOMP Kedaluwarsa Pada': p.saldo_cuti_kompensasi_kedaluwarsa_pada ?? '',
           'Saldo Cuti Besar': p.saldo_cuti_besar ?? ''
         }));
         const ws = XLSX.utils.json_to_sheet(formatted);
@@ -2745,6 +2763,8 @@
           <div class="employee-detail-grid">
             <div><label>Cuti Tahunan (CT)</label><input type="number" id="saldoTahunan_${id}" value="${Number(u.saldo_cuti_tahunan||0)}" min="0"></div>
             <div><label>Cuti Kompensasi (CKOMP)</label><input type="number" id="saldo_${id}" value="${Number(u.saldo_cuti_kompensasi||0)}" min="0"></div>
+            <div><label>CKOMP Aktif Sejak</label><input type="date" id="saldoKompAktif_${id}" value="${esc(u.saldo_cuti_kompensasi_aktif_sejak||'')}"><small>Berlaku 2 bulan sejak tanggal ini.</small></div>
+            <div><label>CKOMP Kedaluwarsa Pada</label><input type="text" value="${esc(u.saldo_cuti_kompensasi_kedaluwarsa_pada||'Diisi otomatis setelah tanggal aktif ditentukan')}" readonly></div>
             <div><label>Cuti Besar (CB)</label><input type="number" id="saldoBesar_${id}" value="${Number(u.saldo_cuti_besar||0)}" min="0"></div>
           </div>
         </div>
@@ -3885,6 +3905,8 @@
       const saldoBaru = parseInt(document.getElementById(`saldo_${targetUserId}`).value) || 0;
       const saldoTahunanBaru = parseInt(document.getElementById(`saldoTahunan_${targetUserId}`).value) || 0;
       const saldoCutiBesarBaru = parseInt(document.getElementById(`saldoBesar_${targetUserId}`).value) || 0;
+      const saldoKompAktifSejak = document.getElementById(`saldoKompAktif_${targetUserId}`).value || null;
+      if (saldoBaru > 0 && !saldoKompAktifSejak) { alert('Tanggal aktif saldo Cuti Kompensasi wajib diisi jika saldo lebih dari 0.'); return; }
       const spvBaru = document.getElementById(`spv_${targetUserId}`).value || null;
       const pwdBaru = document.getElementById(`resetPwd_${targetUserId}`).value;
       const tanggalBergabung = document.getElementById(`tanggalBergabung_${targetUserId}`).value || null;
@@ -3905,6 +3927,7 @@
         job_position: jobPositionBaru || null,
         job_level: jobLevelBaru || null,
         saldo_cuti_kompensasi: saldoBaru,
+        saldo_cuti_kompensasi_aktif_sejak: saldoBaru > 0 ? saldoKompAktifSejak : null,
         saldo_cuti_tahunan: saldoTahunanBaru,
         saldo_cuti_besar: saldoCutiBesarBaru,
         supervisor_id: spvBaru,
