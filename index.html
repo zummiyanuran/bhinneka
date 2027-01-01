@@ -405,6 +405,12 @@
       .bhai-compose{padding:9px 10px max(9px,env(safe-area-inset-bottom))}
     }
 
+  
+    .guide-launcher.guide-icon-only{display:inline-grid;place-items:center;width:38px;height:38px;min-width:38px;padding:0;margin:10px 0 14px;border-radius:50%;gap:0;box-shadow:0 2px 7px rgba(86,52,119,.12)}
+    .guide-launcher.guide-icon-only:hover{background:#eee4f6;transform:translateY(-1px)}
+    .guide-launcher.guide-icon-only:focus-visible{outline:3px solid #d7b7f0;outline-offset:3px}
+    @media(max-width:600px){.guide-launcher.guide-icon-only{width:36px;height:36px;min-width:36px;margin:8px 0 12px}}
+
   </style>
 </head>
 <body>
@@ -479,7 +485,7 @@
         <button id="tabProfilBtn" onclick="switchTab('profil')">Profil</button>
       </div>
 
-      <button type="button" class="guide-launcher" id="guideLauncher" onclick="bukaPanduan()">🧭 Tutorial Penggunaan</button>
+      <button type="button" class="guide-launcher guide-icon-only" id="guideLauncher" onclick="bukaPanduan()" aria-label="Tutorial Penggunaan" title="Tutorial Penggunaan"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2.2 5.3-4.8 2.2 2.2-5.3 4.8-2.2Z"></path></svg></button>
       <div id="tutorialCoach" class="tutorial-coach" hidden role="dialog" aria-live="polite" aria-label="Panduan interaktif">
         <div class="tutorial-coach-top"><span id="tutorialStepCount">LANGKAH 1</span><button type="button" onclick="tutupPanduan()" aria-label="Akhiri tutorial">×</button></div>
         <h3 id="tutorialStepTitle">Selamat datang di BHINNEKA</h3>
