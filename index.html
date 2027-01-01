@@ -494,6 +494,19 @@
       <button type="button" id="saveResetBtn" onclick="simpanPasswordBaru()">Simpan Password Baru</button>
     </div>
 
+    <!-- WAJIB GANTI PASSWORD AWAL -->
+    <div id="mandatoryPasswordSection" class="hidden" style="max-width:460px;margin:22px auto;padding:24px;background:#fff;border:1px solid #e8def0;border-radius:18px;box-shadow:0 8px 28px rgba(63,38,86,.08);text-align:left;">
+      <div style="width:48px;height:48px;border-radius:14px;background:#f2eafa;color:#60358b;display:flex;align-items:center;justify-content:center;font-size:24px;margin-bottom:14px;">🔐</div>
+      <h2 style="color:#39264f;margin:0 0 8px;">Ganti Password Awal</h2>
+      <p style="color:#6b6472;line-height:1.6;font-size:14px;">Demi keamanan akun, Anda wajib membuat password pribadi sebelum menggunakan BHINNEKA. Seluruh menu dan layanan akan tetap terkunci sampai proses ini selesai.</p>
+      <label for="firstLoginPassword" style="display:block;font-weight:600;font-size:13px;margin:12px 0 5px;">Password baru</label>
+      <input type="password" id="firstLoginPassword" autocomplete="new-password" placeholder="Minimal 8 karakter">
+      <label for="firstLoginPasswordConfirm" style="display:block;font-weight:600;font-size:13px;margin:12px 0 5px;">Konfirmasi password baru</label>
+      <input type="password" id="firstLoginPasswordConfirm" autocomplete="new-password" placeholder="Ulangi password baru">
+      <button type="button" id="saveFirstLoginPasswordBtn" onclick="simpanPasswordAwal()" style="width:100%;margin-top:12px;">Simpan Password dan Lanjutkan</button>
+      <button type="button" onclick="logout()" style="width:100%;margin-top:8px;background:#f3eff7;color:#60358b;">Keluar</button>
+    </div>
+
     <!-- DASHBOARD UTAMA -->
     <div id="mainDashboard" class="hidden">
       <img id="userAvatar" class="profile-img" src="https://ui-avatars.com/api/?name=User&background=60358b&color=fff" alt="Profile">
@@ -1014,7 +1027,7 @@
 
         <h4 style="margin:14px 0 6px;">Upload dan Update Data Pegawai Massal</h4>
         <div style="background:#f8fafc;padding:10px;border:1px solid #e2e8f0;border-radius:8px;text-align:left;margin-bottom:12px;">
-          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel dengan kolom Employee ID, Full Name, Organization, Posisi (Job Position), Tingkatan (Job Level), Join Date, End Date, Email, Approval Line, Saldo Cuti Tahunan, Saldo Cuti Kompensasi, dan Saldo Cuti Besar. Email baru dibuatkan akun dengan password awal <b>#merajut2027</b>; email existing akan memperbarui data pegawai tanpa mengubah password, role akses, atau ID akun. Kolom saldo yang dikosongkan pada akun existing tidak akan menimpa saldo saat ini.</small>
+          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel dengan kolom Employee ID, Full Name, Organization, Posisi (Job Position), Tingkatan (Job Level), Join Date, End Date, Email, Approval Line, Saldo Cuti Tahunan, Saldo Cuti Kompensasi, dan Saldo Cuti Besar. Email baru dibuatkan akun dengan password awal <b>#merajut2027</b> dan wajib menggantinya sebelum dapat mengakses BHINNEKA; email existing akan memperbarui data pegawai tanpa mengubah password, role akses, atau ID akun. Kolom saldo yang dikosongkan pada akun existing tidak akan menimpa saldo saat ini.</small>
           <button type="button" class="btn-secondary" onclick="downloadBulkEmployeeTemplate()" style="margin-bottom:8px;">Unduh Template Data Kepegawaian</button>
           <input type="file" id="adminBulkUserFile" accept=".xlsx,.xls" style="font-size:11px;">
           <button type="button" class="btn-purple" id="adminBulkPreviewBtn" onclick="previewBulkUsers()">Periksa File dan Tampilkan Ringkasan</button>
@@ -1355,9 +1368,23 @@
         const user = data?.user;
         if (!user || sedangPemulihan) return;
         currentUser = user;
-        if (statusEl) statusEl.textContent = 'Akun terverifikasi. Memuat data profil...';
         const authSection = document.getElementById('authSection');
         const mainDashboard = document.getElementById('mainDashboard');
+        const mandatoryPasswordSection = document.getElementById('mandatoryPasswordSection');
+        if (user.app_metadata?.must_change_password === true) {
+          authSection?.classList.add('hidden');
+          document.getElementById('forgotPasswordSection')?.classList.add('hidden');
+          document.getElementById('resetPasswordSection')?.classList.add('hidden');
+          mainDashboard?.classList.add('hidden');
+          mandatoryPasswordSection?.classList.remove('hidden');
+          if (statusEl) {
+            statusEl.style.color = '#60358b';
+            statusEl.textContent = 'Akses BHINNEKA dikunci sementara. Silakan ganti password awal terlebih dahulu.';
+          }
+          return;
+        }
+        mandatoryPasswordSection?.classList.add('hidden');
+        if (statusEl) statusEl.textContent = 'Akun terverifikasi. Memuat data profil...';
         authSection?.classList.add('hidden');
         mainDashboard?.classList.remove('hidden');
         tampilkanTanggalHariIni();
@@ -1393,6 +1420,7 @@
         document.getElementById('authSection').classList.add('hidden');
         document.getElementById('forgotPasswordSection').classList.add('hidden');
         document.getElementById('mainDashboard').classList.add('hidden');
+        document.getElementById('mandatoryPasswordSection')?.classList.add('hidden');
         document.getElementById('resetPasswordSection').classList.remove('hidden');
         document.getElementById('status').textContent = 'Silakan masukkan password baru.';
       }
@@ -1458,6 +1486,43 @@
         status.textContent = 'Gagal memperbarui password: ' + (error.message || 'Silakan coba lagi.');
       } finally {
         tombol.disabled = false;
+      }
+    }
+
+    async function simpanPasswordAwal() {
+      const password = document.getElementById('firstLoginPassword').value;
+      const confirmation = document.getElementById('firstLoginPasswordConfirm').value;
+      const status = document.getElementById('status');
+      const button = document.getElementById('saveFirstLoginPasswordBtn');
+      if (password.length < 8) {
+        status.textContent = 'Password baru minimal 8 karakter.';
+        return;
+      }
+      if (password !== confirmation) {
+        status.textContent = 'Konfirmasi password tidak sama.';
+        return;
+      }
+      button.disabled = true;
+      status.textContent = 'Memperbarui password dan membuka akses akun...';
+      try {
+        const { data, error } = await supabaseClient.functions.invoke('complete-first-login', {
+          body: { new_password: password }
+        });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        await supabaseClient.auth.signOut();
+        document.getElementById('mandatoryPasswordSection').classList.add('hidden');
+        document.getElementById('authSection').classList.remove('hidden');
+        document.getElementById('password').value = '';
+        document.getElementById('firstLoginPassword').value = '';
+        document.getElementById('firstLoginPasswordConfirm').value = '';
+        status.style.color = '#15803d';
+        status.textContent = 'Password berhasil diubah. Silakan masuk kembali menggunakan password baru.';
+      } catch (error) {
+        status.style.color = '#b91c1c';
+        status.textContent = 'Password belum berhasil diubah: ' + (error.message || 'Silakan coba lagi.');
+      } finally {
+        button.disabled = false;
       }
     }
 
