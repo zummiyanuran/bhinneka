@@ -348,6 +348,11 @@
     .tutorial-spotlight:focus{outline:0}
     body.tutorial-active{overflow-x:hidden}
     @media(max-width:600px){.tutorial-coach{width:calc(100vw - 20px);max-height:38vh;padding:12px 14px;border-radius:14px}.tutorial-coach h3{font-size:15px;margin:7px 0 5px}.tutorial-coach p{font-size:11px;line-height:1.45}.tutorial-coach-actions button{padding:8px 10px;font-size:11px}.tutorial-progress{margin:10px 0}}
+    .assist-launcher{position:fixed;right:22px;bottom:22px;z-index:9990;border:0;border-radius:999px;padding:13px 20px;background:linear-gradient(135deg,#60358b,#9852a4);color:#fff;font-weight:800;font-size:14px;box-shadow:0 8px 26px rgba(70,35,100,.28);cursor:pointer}
+    .assist-launcher:hover{transform:translateY(-2px)}
+    .tutorial-blocked{opacity:.58!important;filter:grayscale(.2);cursor:not-allowed!important}
+    .tutorial-coach.assist-mode{border-color:#d9c5ec}
+    @media(max-width:600px){.assist-launcher{right:14px;bottom:14px;padding:11px 16px;font-size:13px}}
   </style>
 </head>
 <body>
@@ -407,7 +412,7 @@
       <!-- TAB NAVIGASI -->
       <div class="nav-tabs">
         <button id="tabAbsenBtn" class="active" onclick="switchTab('absen')">Presensi</button>
-        <button id="tabRekapSayaBtn" onclick="switchTab('rekapSaya')">Rekap Saya</button>
+        <button id="tabRekapSayaBtn" onclick="switchTab('rekapSaya')">Rekap Presensi Saya</button>
         <button id="tabRiwayatSayaBtn" onclick="switchTab('riwayatSaya')">Riwayat Saya</button>
         <button id="tabShiftBtn" onclick="switchTab('shift')">Jadwal Shift</button>
         <button id="tabAjukanAbsenBtn" onclick="switchTab('ajukanPresensi')">Klaim Presensi</button>
@@ -422,7 +427,7 @@
         <button id="tabProfilBtn" onclick="switchTab('profil')">Profil</button>
       </div>
 
-      <button type="button" class="guide-launcher" id="guideLauncher" onclick="bukaPanduan()">🧭 Mulai Tutorial Interaktif</button>
+      <button type="button" class="guide-launcher" id="guideLauncher" onclick="bukaPanduan()">🧭 Tutorial Penggunaan</button>
       <div id="tutorialCoach" class="tutorial-coach" hidden role="dialog" aria-live="polite" aria-label="Panduan interaktif">
         <div class="tutorial-coach-top"><span id="tutorialStepCount">LANGKAH 1</span><button type="button" onclick="tutupPanduan()" aria-label="Akhiri tutorial">×</button></div>
         <h3 id="tutorialStepTitle">Selamat datang di BHINNEKA</h3>
@@ -430,6 +435,7 @@
         <div class="tutorial-progress"><span id="tutorialProgressBar"></span></div>
         <div class="tutorial-coach-actions"><button type="button" class="tutorial-skip" onclick="tutupPanduan()">Akhiri tutorial</button><button type="button" id="tutorialNextBtn" onclick="lanjutTutorial()">Lanjut</button></div>
       </div>
+      <button type="button" id="assistLauncher" class="assist-launcher" onclick="bukaAssist()" aria-label="Buka bantuan pada fitur ini">✨ Assist</button>
 
       <!-- TAB 1: PRESENSI -->
       <div id="tabAbsen">
@@ -511,7 +517,7 @@
         </div>
 
         <textarea id="claimReqDesc" placeholder="Tuliskan alasan pengajuan presensi..." rows="3"></textarea>
-        <button class="btn-secondary" onclick="kirimPengajuan('claim_absen')">Kirim Pengajuan Presensi</button>
+        <button class="btn-secondary" id="claimSubmitBtn" onclick="kirimPengajuan('claim_absen')">Kirim Pengajuan Presensi</button>
 
       </div>
 
@@ -542,7 +548,7 @@
         <input type="date" id="reqEndDate" onchange="hitungRentangCuti()">
         <small id="cutiRangeInfo" style="display:block;text-align:left;color:#64748b;margin:4px 0;">Pilih tanggal mulai dan selesai. Perhitungan termasuk kedua tanggal.</small>
         <textarea id="reqDesc" placeholder="Tuliskan keterangan / alasan pengambilan cuti..." rows="3"></textarea>
-        <button class="btn-warning" onclick="kirimPengajuan('cuti')">Kirim Pengajuan Cuti</button>
+        <button class="btn-warning" id="cutiSubmitBtn" onclick="kirimPengajuan('cuti')">Kirim Pengajuan Cuti</button>
 
       </div>
 
@@ -609,7 +615,7 @@
         </select>
 
         <textarea id="lemburReqDesc" placeholder="Tuliskan uraian tugas/alasan lembur..." rows="3"></textarea>
-        <button class="btn-secondary" onclick="kirimPengajuan('lembur')">Kirim Pengajuan Lembur</button>
+        <button class="btn-secondary" id="lemburSubmitBtn" onclick="kirimPengajuan('lembur')">Kirim Pengajuan Lembur</button>
 
       </div>
 
@@ -637,7 +643,7 @@
         </select>
 
         <textarea id="shiftReqDesc" placeholder="Tuliskan alasan perubahan shift..." rows="3"></textarea>
-        <button class="btn-purple" onclick="kirimPengajuan('shift')">Kirim Pengajuan Shift</button>
+        <button class="btn-purple" id="shiftSubmitBtn" onclick="kirimPengajuan('shift')">Kirim Pengajuan Shift</button>
 
       </div>
 
@@ -1359,7 +1365,8 @@
       document.getElementById('adminWorkspaceNav').classList.toggle('hidden', superAdminMode !== 'admin');
       // Panduan pegawai tetap tersedia untuk superadmin saat sedang berada di Mode Saya.
       document.getElementById('guideLauncher')?.classList.toggle('hidden', superAdminMode === 'admin');
-      const personalIds=['tabAbsen','tabRekapSaya','tabShift','tabAjukanPresensi','tabCuti','tabLembur','tabTukarShift','tabApprove','tabRekan','tabProfil'];
+      document.getElementById('assistLauncher')?.classList.toggle('hidden', superAdminMode === 'admin');
+      const personalIds=['tabAbsen','tabRekapSaya','tabRiwayatSaya','tabShift','tabAjukanAbsen','tabCuti','tabLembur','tabTukarShift','tabApprove','tabRekan','tabProfil'];
       personalIds.forEach(id=>document.getElementById(id)?.classList.toggle('hidden',superAdminMode==='admin'));
       ['adminPageDashboard','adminPageOvertime','adminPageAttendance','adminPageLeave','adminPageEmployees','tabApprove'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
       if(superAdminMode==='user') {
@@ -1510,101 +1517,177 @@
       }).join('')||'<div class="admin-record">Tidak ada pengajuan untuk filter ini.</div>';
     }
     const tutorialSteps = [
-      {target:'#tabAbsenBtn',title:'Menu Presensi',text:'Klik menu Presensi untuk kembali ke halaman utama kehadiran. Selama tutorial, kita hanya melihat fungsi tombol dan tidak akan mengirim presensi sungguhan.',click:true},
-      {target:'#btnMasuk',title:'Tombol Clockin',text:'Tombol ini digunakan saat mulai bekerja. Klik Lanjut saja saat tutorial, jangan klik Clockin agar tidak tercatat sebagai presensi sungguhan.'},
-      {target:'#btnPulang',title:'Tombol Clockout',text:'Tombol ini digunakan saat selesai bekerja. Sama seperti Clockin, jangan tekan tombol ini selama tutorial.'},
+      {target:'#tabAbsenBtn',title:'Menu Presensi',text:'Klik menu Presensi untuk melihat jadwal dan melakukan presensi masuk atau pulang.',click:true},
+      {target:'#btnMasuk',title:'Tombol Clockin',text:'Tombol ini digunakan saat mulai bekerja. Tombol dinonaktifkan selama tutorial agar tidak tercatat sebagai presensi sungguhan.',disable:true},
+      {target:'#btnPulang',title:'Tombol Clockout',text:'Tombol ini digunakan saat selesai bekerja. Tombol dinonaktifkan selama tutorial agar tidak tercatat sebagai presensi sungguhan.',disable:true},
       {target:'#saldoTahunanDisplay',title:'Ringkasan saldo cuti',text:'Bagian ini memperlihatkan saldo cuti tahunan, cuti kompensasi, dan cuti besar yang tersedia.'},
-      {target:'#tabRekapSayaBtn',title:'Rekap Saya',text:'Klik menu Rekap Saya untuk melihat ringkasan presensi dan lembur pribadi.',click:true},
+      {target:'#tabRekapSayaBtn',title:'Rekap Presensi Saya',text:'Klik menu ini untuk melihat ringkasan presensi dan lembur pribadi.',click:true},
       {target:'#rekapSayaBulan',title:'Pilih periode rekap',text:'Gunakan pilihan bulan untuk melihat rekap pada periode yang ingin diperiksa.'},
-      {target:'#tabRiwayatSayaBtn',title:'Riwayat Saya',text:'Klik menu Riwayat Saya untuk melihat catatan aktivitas dan pengajuan.',click:true},
+      {target:'#tabRiwayatSayaBtn',title:'Riwayat Aktivitas Saya',text:'Klik menu ini untuk melihat riwayat presensi dan pengajuan yang pernah dibuat.',click:true},
       {target:'#riwayatSayaJenis',title:'Pilih jenis riwayat',text:'Pilih jenis riwayat yang ingin dilihat, misalnya presensi, cuti, lembur, klaim presensi, tukar shift, atau saldo cuti.'},
       {target:'#tabShiftBtn',title:'Jadwal Shift',text:'Klik menu Jadwal Shift untuk melihat jadwal kerja dan presensi bulanan.',click:true},
       {target:'#monthPicker',title:'Periode jadwal',text:'Pilih bulan dan tahun untuk memeriksa jadwal shift pada periode tersebut.'},
       {target:'#tabAjukanAbsenBtn',title:'Klaim Presensi',text:'Klik menu Klaim Presensi jika ada catatan kehadiran yang perlu diajukan atau dikoreksi.',click:true},
-      {target:'#claimReqDate',title:'Tanggal klaim presensi',text:'Pilih tanggal kehadiran yang ingin diklaim. Setelah itu tentukan jenis Clockin atau Clockout dan isi jam yang benar.'},
-      {target:'#claimReqDesc',title:'Alasan klaim presensi',text:'Jelaskan alasan pengajuan dengan ringkas dan jelas. Tombol kirim berada di bawah formulir. Jangan kirim data contoh saat tutorial.'},
+      {target:'#claimReqDate',title:'Tanggal klaim presensi',text:'Pilih tanggal kehadiran yang ingin diklaim.'},
+      {target:'#claimType',title:'Jenis klaim',text:'Pilih Clockin, Clockout, atau keduanya sesuai koreksi yang diperlukan.'},
+      {target:'#claimReqDesc',title:'Alasan klaim presensi',text:'Jelaskan alasan pengajuan dengan ringkas dan jelas. Tutorial tidak mengirim pengajuan.'},
       {target:'#tabCutiBtn',title:'Pengajuan Cuti',text:'Klik menu Cuti untuk membuka formulir pengajuan cuti.',click:true},
-      {target:'#cutiTypeSelect',title:'Pilih jenis cuti',text:'Pilih jenis cuti yang sesuai. Pilihan cuti dengan saldo nol akan dinonaktifkan oleh sistem.'},
-      {target:'#reqDate',title:'Tanggal cuti',text:'Tentukan tanggal mulai dan tanggal selesai. Sistem akan membantu menghitung rentang hari cuti sesuai ketentuan.'},
-      {target:'#reqDesc',title:'Alasan cuti',text:'Isi alasan atau keterangan cuti. Periksa kembali tanggal dan jenis cuti sebelum mengirim pengajuan.'},
-      {target:'#tabLemburBtn',title:'Pengajuan Lembur',text:'Klik menu Lembur untuk mengajukan pekerjaan lembur.',click:true},
-      {target:'#lemburReqDate',title:'Tanggal lembur',text:'Pilih tanggal pelaksanaan lembur. Pilihan waktu yang tersedia menyesuaikan hari dan ketentuan lembur.'},
-      {target:'#tabTukarShiftBtn',title:'Tukar atau perubahan shift',text:'Klik menu Tukar Shift untuk mengajukan perubahan jadwal kerja.',click:true},
+      {target:'#cutiTypeSelect',title:'Pilih jenis cuti',text:'Pilih jenis cuti yang sesuai. Jenis cuti dengan saldo nol akan dinonaktifkan.'},
+      {target:'#reqDate',title:'Tanggal mulai cuti',text:'Pilih tanggal pertama cuti yang diajukan.'},
+      {target:'#reqEndDate',title:'Tanggal selesai cuti',text:'Pilih tanggal terakhir cuti. Periksa juga informasi jumlah hari kerja.'},
+      {target:'#reqDesc',title:'Alasan cuti',text:'Isi alasan atau keterangan cuti. Periksa kembali semua rincian sebelum mengirim.'},
+      {target:'#tabLemburBtn',title:'Pengajuan Lembur',text:'Klik menu Lembur untuk membuka formulir pengajuan lembur.',click:true},
+      {target:'#lemburReqDate',title:'Tanggal lembur',text:'Pilih tanggal pelaksanaan lembur.'},
+      {target:'#lemburKompensasiSelect',title:'Kompensasi lembur',text:'Pilih bentuk kompensasi sesuai ketentuan yang berlaku.'},
+      {target:'#lemburReqDesc',title:'Uraian pekerjaan lembur',text:'Tuliskan pekerjaan atau alasan lembur secara jelas.'},
+      {target:'#tabTukarShiftBtn',title:'Perubahan Shift',text:'Klik menu Tukar Shift untuk mengajukan perubahan jadwal kerja.',click:true},
       {target:'#shiftReqDate',title:'Tanggal perubahan shift',text:'Pilih tanggal jadwal yang ingin diajukan perubahannya.'},
-      {target:'#shiftChoice',title:'Pilih shift baru',text:'Pilih shift yang diajukan. Pilihan termasuk FT, EM, WFH, kegiatan luar kantor, dan Day Off sesuai opsi yang tersedia.'},
+      {target:'#shiftChoice',title:'Pilih shift baru',text:'Pilih shift yang diajukan, termasuk Day Off jika tersedia.'},
+      {target:'#shiftReqDesc',title:'Alasan perubahan shift',text:'Tuliskan alasan perubahan shift.'},
       {target:'#tabRekanBtn',title:'Rekan kerja',text:'Klik menu Rekan untuk melihat direktori rekan kerja.',click:true},
-      {target:'#toggleOrgChartBtn',title:'Bagan susunan unit kerja',text:'Klik tombol ini untuk membuka bagan hubungan atasan dan anggota berdasarkan Approval Line. Kamu juga bisa memilih unit kerja.'},
-      {target:'#tabProfilBtn',title:'Profil pegawai',text:'Klik menu Profil untuk memeriksa informasi kepegawaian, kontak, saldo cuti, dan memperbarui informasi pribadi.',click:true},
-      {target:'#profileHeaderName',title:'Selesai menjelajahi BHINNEKA',text:'Itu dia tur singkat BHINNEKA. Kamu bisa mengakhiri tutorial kapan saja dan mencoba fitur yang sudah dikenalkan. Ingat, tutorial tidak mengirim atau mengubah pengajuan apa pun.'}
+      {target:'#toggleOrgChartBtn',title:'Bagan susunan unit kerja',text:'Klik tombol ini untuk melihat hubungan atasan dan anggota berdasarkan Approval Line.'},
+      {target:'#tabProfilBtn',title:'Profil pegawai',text:'Klik menu Profil untuk memeriksa informasi kepegawaian dan kontak.',click:true},
+      {target:'#profileHeaderName',title:'Selesai menjelajahi BHINNEKA',text:'Itu dia tur singkat BHINNEKA. Tutorial tidak mengirim atau mengubah pengajuan apa pun.'}
     ];
+    const assistFlows = {
+      absen:[
+        {target:'#btnMasuk',title:'Clockin',text:'Jika kamu mulai bekerja, klik Clockin untuk mencatat waktu masuk. Pastikan lokasi diizinkan. Tindakan ini akan mencatat presensi sungguhan.'},
+        {target:'#btnPulang',title:'Clockout',text:'Jika pekerjaan hari ini selesai, klik Clockout untuk mencatat waktu pulang. Tindakan ini akan mencatat presensi sungguhan.'}
+      ],
+      rekapSaya:[
+        {target:'#rekapSayaBulan',title:'Pilih bulan rekap',text:'Pilih bulan yang ingin kamu periksa. Rekap akan menampilkan catatan presensi dan lembur pada periode tersebut.'},
+        {target:'#rekapSayaFilter',title:'Saring hasil rekap',text:'Pilih Semua tanggal, Perlu pemeriksaan, atau Ada pengajuan lembur untuk memusatkan tampilan.'},
+        {target:'#rekapSayaRingkasan',title:'Baca ringkasan',text:'Periksa ringkasan periode, jumlah kehadiran, dan indikator yang ditampilkan.'}
+      ],
+      riwayatSaya:[
+        {target:'#riwayatSayaJenis',title:'Pilih jenis riwayat',text:'Pilih riwayat yang ingin dilihat, seperti presensi harian, cuti, lembur, klaim presensi, tukar shift, atau saldo cuti.'},
+        {target:'#riwayatSayaContent',title:'Lihat catatan riwayat',text:'Riwayat yang dipilih akan ditampilkan di area ini. Jika kosong, berarti belum ada catatan untuk jenis tersebut.'}
+      ],
+      shift:[
+        {target:'#monthPicker',title:'Pilih periode jadwal',text:'Pilih bulan dan tahun untuk melihat jadwal shift dan presensi pada periode tersebut.'},
+        {target:'#shiftList',title:'Periksa jadwal harian',text:'Gulir daftar untuk melihat shift yang ditetapkan pada setiap tanggal.'}
+      ],
+      ajukanAbsen:[
+        {target:'#claimReqDate',title:'1. Pilih tanggal',text:'Pilih tanggal ketika presensi terlewat atau perlu dikoreksi.'},
+        {target:'#claimType',title:'2. Pilih jenis presensi',text:'Tentukan apakah klaim untuk Clockin, Clockout, atau keduanya.'},
+        {target:'#claimTimeMasukHour',title:'3. Isi waktu masuk',text:'Atur jam dan menit yang benar. Jika klaim hanya Clockout, bagian ini dapat diabaikan.'},
+        {target:'#claimReqDesc',title:'4. Jelaskan alasan',text:'Tuliskan alasan dengan jelas agar atasan dapat memeriksa klaim.'},
+        {target:'#claimSubmitBtn',title:'5. Kirim klaim',text:'Periksa kembali tanggal, jenis presensi, waktu, dan alasan. Klik tombol kirim hanya jika sudah siap mengajukan.'}
+      ],
+      cuti:[
+        {target:'#cutiTypeSelect',title:'1. Pilih jenis cuti',text:'Pilih jenis cuti yang sesuai. Opsi yang dinonaktifkan berarti saldo atau ketentuannya belum memungkinkan pengajuan.'},
+        {target:'#reqDate',title:'2. Tanggal mulai',text:'Pilih hari pertama cuti.'},
+        {target:'#reqEndDate',title:'3. Tanggal selesai',text:'Pilih hari terakhir cuti. Perhatikan jumlah hari kerja yang dihitung sistem.'},
+        {target:'#reqDesc',title:'4. Isi alasan cuti',text:'Tuliskan alasan atau keterangan yang membantu atasan memahami pengajuan.'},
+        {target:'#cutiSubmitBtn',title:'5. Periksa dan kirim',text:'Periksa jenis cuti, rentang tanggal, saldo, dan alasan. Klik Kirim Pengajuan Cuti jika semua sudah benar.'}
+      ],
+      lembur:[
+        {target:'#lemburReqDate',title:'1. Pilih tanggal lembur',text:'Tentukan tanggal pekerjaan lembur dilakukan. Sistem akan menyesuaikan pilihan waktu berdasarkan hari kerja atau hari libur.'},
+        {target:'#lemburPreStartHour',title:'2. Atur waktu lembur',text:'Atur jam mulai dan selesai pada bagian yang sesuai. Periksa kembali agar tidak ada rentang waktu yang keliru.'},
+        {target:'#lemburKompensasiSelect',title:'3. Pilih kompensasi',text:'Pilih Upah Lembur atau Saldo Cuti Kompensasi sesuai ketentuan.'},
+        {target:'#lemburReqDesc',title:'4. Uraikan pekerjaan',text:'Jelaskan tugas yang dilakukan dan alasan pekerjaan perlu diselesaikan di luar jam kerja.'},
+        {target:'#lemburSubmitBtn',title:'5. Periksa dan kirim',text:'Pastikan tanggal, jam, kompensasi, dan uraian sudah benar sebelum mengirim pengajuan.'}
+      ],
+      tukarShift:[
+        {target:'#shiftReqDate',title:'1. Pilih tanggal',text:'Pilih tanggal jadwal yang ingin diubah.'},
+        {target:'#shiftChoice',title:'2. Pilih shift baru',text:'Pilih shift pengganti yang diajukan, termasuk Day Off jika sesuai.'},
+        {target:'#shiftReqDesc',title:'3. Isi alasan',text:'Jelaskan alasan perubahan shift agar atasan memahami permohonan.'},
+        {target:'#shiftSubmitBtn',title:'4. Periksa dan kirim',text:'Periksa tanggal dan shift baru. Klik kirim hanya jika sudah siap diajukan.'}
+      ],
+      rekan:[
+        {target:'#rekanSearchInput',title:'Cari rekan kerja',text:'Ketik nama, email, posisi, atau unit untuk mencari pegawai.'},
+        {target:'#toggleOrgChartBtn',title:'Lihat bagan unit kerja',text:'Klik untuk melihat susunan atasan dan anggota berdasarkan Approval Line. Pilih unit untuk menyaring bagan.'},
+        {target:'#rekanList',title:'Informasi rekan',text:'Klik nama rekan untuk membuka rincian Employee ID, posisi, tingkatan, unit kerja, Approval Line, email, dan nomor telepon.'}
+      ],
+      profil:[
+        {target:'#profileHeaderName',title:'Identitas profil',text:'Bagian atas menampilkan nama dan posisi pegawai.'},
+        {target:'#profileEmailText',title:'Informasi kontak',text:'Periksa email dan informasi kontak yang terdaftar.'},
+        {target:'#profileSupervisorText',title:'Atasan langsung',text:'Periksa apakah atasan langsung sudah sesuai. Data ini digunakan dalam alur persetujuan.'}
+      ],
+      approve:[
+        {target:'#approvalTypeFilter',title:'Kelompok pengajuan',text:'Pilih jenis pengajuan yang ingin kamu periksa.'},
+        {target:'#approvalStatusFilter',title:'Filter status',text:'Pilih status pengajuan, misalnya menunggu persetujuan atau sudah diproses.'},
+        {target:'#approvalList',title:'Periksa pengajuan',text:'Buka rincian pengajuan dan periksa data sebelum mengambil keputusan persetujuan.'}
+      ]
+    };
     let tutorialIndex=-1;
     let tutorialTarget=null;
+    let tutorialMode='full';
+    let tutorialDisabledState=null;
+    let tutorialActiveSteps=tutorialSteps;
     function bersihkanSorotanTutorial(){
-      if(tutorialTarget){tutorialTarget.classList.remove('tutorial-spotlight');tutorialTarget=null;}
+      if(tutorialTarget){
+        tutorialTarget.classList.remove('tutorial-spotlight','tutorial-blocked');
+        if(tutorialDisabledState!==null && 'disabled' in tutorialTarget) tutorialTarget.disabled=tutorialDisabledState;
+        tutorialTarget=null; tutorialDisabledState=null;
+      }
     }
-    function bukaPanduan(){
+    function mulaiModeBantuan(mode,steps){
       if(userProfile?.role==='superadmin'&&superAdminMode==='admin')return;
-      tutorialIndex=0;
-      document.body.classList.add('tutorial-active');
-      document.getElementById('tutorialCoach').hidden=false;
+      bersihkanSorotanTutorial();
+      tutorialMode=mode; tutorialActiveSteps=steps; tutorialIndex=0;
+      const coach=document.getElementById('tutorialCoach');
+      coach.classList.toggle('assist-mode',mode==='assist');
+      coach.hidden=false; document.body.classList.add('tutorial-active');
       tampilkanLangkahTutorial();
+    }
+    function bukaPanduan(){mulaiModeBantuan('full',tutorialSteps);}
+    function getTabPegawaiAktif(){
+      const ids=['absen','rekapSaya','riwayatSaya','shift','ajukanAbsen','cuti','lembur','tukarShift','approve','rekan','profil'];
+      return ids.find(id=>{const el=document.getElementById('tab'+id.charAt(0).toUpperCase()+id.slice(1));return el&&!el.classList.contains('hidden');})||'absen';
+    }
+    function bukaAssist(){
+      const tab=getTabPegawaiAktif();
+      const steps=assistFlows[tab]||[{target:'#tab'+tab.charAt(0).toUpperCase()+tab.slice(1),title:'Bantuan fitur',text:'Gunakan menu dan informasi pada halaman ini untuk melanjutkan aktivitas.'}];
+      mulaiModeBantuan('assist',steps);
     }
     function tampilkanLangkahTutorial(){
       bersihkanSorotanTutorial();
-      const step=tutorialSteps[tutorialIndex];
+      const step=tutorialActiveSteps[tutorialIndex];
       if(!step){tutupPanduan();return;}
       const target=document.querySelector(step.target);
       if(!target){tutorialIndex++;tampilkanLangkahTutorial();return;}
       tutorialTarget=target;
       target.classList.add('tutorial-spotlight');
+      if(step.disable && 'disabled' in target){
+        tutorialDisabledState=target.disabled; target.disabled=true; target.classList.add('tutorial-blocked');
+      }
       target.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'});
       const coach=document.getElementById('tutorialCoach');
-      // Letakkan kartu instruksi di sisi berlawanan dari elemen yang disorot.
       requestAnimationFrame(()=>{
-        const targetRect=target.getBoundingClientRect();
-        const coachRect=coach.getBoundingClientRect();
-        const gap=14;
-        const preferTop=(targetRect.top+targetRect.bottom)/2 > window.innerHeight/2;
-        const topSpace=targetRect.top-12;
-        const bottomSpace=window.innerHeight-targetRect.bottom-12;
-        if(preferTop && topSpace>=Math.min(coachRect.height,180)){
-          coach.style.top='12px';coach.style.bottom='auto';
-        }else if(!preferTop && bottomSpace>=Math.min(coachRect.height,180)){
-          coach.style.top='auto';coach.style.bottom='12px';
-        }else if(topSpace>=bottomSpace){
-          coach.style.top='12px';coach.style.bottom='auto';
-        }else{
-          coach.style.top='auto';coach.style.bottom='12px';
-        }
+        const rect=target.getBoundingClientRect(), coachRect=coach.getBoundingClientRect();
+        const topSpace=rect.top-12,bottomSpace=window.innerHeight-rect.bottom-12;
+        if((rect.top+rect.bottom)/2>window.innerHeight/2 && topSpace>=Math.min(coachRect.height,180)){coach.style.top='12px';coach.style.bottom='auto';}
+        else if(bottomSpace>=Math.min(coachRect.height,180)){coach.style.top='auto';coach.style.bottom='12px';}
+        else if(topSpace>=bottomSpace){coach.style.top='12px';coach.style.bottom='auto';}
+        else{coach.style.top='auto';coach.style.bottom='12px';}
       });
-      document.getElementById('tutorialStepCount').textContent='LANGKAH '+(tutorialIndex+1)+' DARI '+tutorialSteps.length;
+      document.getElementById('tutorialStepCount').textContent=(tutorialMode==='assist'?'ASSIST · ':'LANGKAH ')+(tutorialIndex+1)+' DARI '+tutorialActiveSteps.length;
       document.getElementById('tutorialStepTitle').textContent=step.title;
       document.getElementById('tutorialStepText').textContent=step.text;
-      document.getElementById('tutorialProgressBar').style.width=((tutorialIndex+1)/tutorialSteps.length*100)+'%';
-      document.getElementById('tutorialNextBtn').textContent=step.click?'Klik elemen yang disorot':'Lanjut';
-      document.getElementById('tutorialNextBtn').disabled=!!step.click;
-      document.getElementById('tutorialNextBtn').style.opacity=step.click?'.55':'1';
+      document.getElementById('tutorialProgressBar').style.width=((tutorialIndex+1)/tutorialActiveSteps.length*100)+'%';
+      const next=document.getElementById('tutorialNextBtn');
+      next.textContent=step.click?'Klik menu yang disorot':(tutorialIndex===tutorialActiveSteps.length-1?'Selesai':'Lanjut');
+      next.disabled=!!step.click; next.style.opacity=step.click?'.55':'1';
     }
     function lanjutTutorial(){
-      const step=tutorialSteps[tutorialIndex];
+      const step=tutorialActiveSteps[tutorialIndex];
       if(step?.click)return;
-      tutorialIndex++;
-      tampilkanLangkahTutorial();
+      if(tutorialIndex>=tutorialActiveSteps.length-1){tutupPanduan();return;}
+      tutorialIndex++; tampilkanLangkahTutorial();
     }
     document.addEventListener('click',event=>{
-      const step=tutorialSteps[tutorialIndex];
-      if(!step?.click||!tutorialTarget)return;
-      if(event.target===tutorialTarget||tutorialTarget.contains(event.target)){
+      const step=tutorialActiveSteps[tutorialIndex];
+      if(tutorialMode==='full'&&step?.click&&tutorialTarget&&(event.target===tutorialTarget||tutorialTarget.contains(event.target))){
         setTimeout(()=>{tutorialIndex++;tampilkanLangkahTutorial();},120);
       }
     },true);
     function tutupPanduan(){
       bersihkanSorotanTutorial();
       const coach=document.getElementById('tutorialCoach');
-      coach.hidden=true;
+      coach.hidden=true; coach.classList.remove('assist-mode');
       coach.style.top='14px';coach.style.bottom='auto';
-      document.body.classList.remove('tutorial-active');
-      tutorialIndex=-1;
+      document.body.classList.remove('tutorial-active'); tutorialIndex=-1;
     }
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&tutorialIndex>=0)tutupPanduan();});
 
