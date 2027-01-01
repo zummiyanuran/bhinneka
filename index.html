@@ -816,7 +816,7 @@
             <h4 style="margin:0 0 10px;color:#31244b;">Ringkasan Saldo Cuti</h4>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;">
               <div style="background:#f3eefb;border:1px solid #e7dcf5;padding:12px;border-radius:10px;"><div style="font-size:11px;color:#604487;">Cuti Tahunan (CT)</div><div id="profileSaldoTahunanText" style="font-size:21px;font-weight:700;color:#3f2865;">0 Hari</div></div>
-              <div style="background:#eef6ff;border:1px solid #dbeafe;padding:12px;border-radius:10px;"><div style="font-size:11px;color:#315b87;">Cuti Kompensasi (CKOMP)</div><div id="profileSaldoText" style="font-size:21px;font-weight:700;color:#234d78;">0 Hari</div><div style="font-size:11px;color:#64748b;margin-top:5px;">Aktif sejak: <span id="profileSaldoKompAktif">Belum ditetapkan</span></div><div style="font-size:11px;color:#64748b;">Kedaluwarsa: <span id="profileSaldoKompExpiry">Belum ditetapkan</span></div></div>
+              <div style="background:#eef6ff;border:1px solid #dbeafe;padding:12px;border-radius:10px;"><div style="font-size:11px;color:#315b87;">Cuti Kompensasi (CKOMP)</div><div id="profileSaldoText" style="font-size:21px;font-weight:700;color:#234d78;">0 Hari</div><div id="profileSaldoKompBatches" style="margin-top:9px;display:flex;flex-direction:column;gap:7px;"><small style="color:#64748b;">Belum ada saldo CKOMP aktif.</small></div></div>
               <div style="background:#eff8f2;border:1px solid #d9efdf;padding:12px;border-radius:10px;"><div style="font-size:11px;color:#326344;">Cuti Besar (CB)</div><div id="profileSaldoBesarText" style="font-size:21px;font-weight:700;color:#245638;">0 Hari</div></div>
             </div>
             <div style="font-size:11px;color:#64748b;margin-top:9px;">Rincian transaksi saldo dapat dilihat pada menu Riwayat Saya → Riwayat Saldo Cuti.</div>
@@ -1949,10 +1949,6 @@
         const posisiText = String(data.job_position || '').trim() || 'Posisi belum diisi';
         const unit = data.unit_kerja || 'Umum';
         const phone = data.phone_number || '';
-        const saldoKompAktifSejak = validKompBatches[0]?.active_from || null;
-        const saldoKompKedaluwarsa = validKompBatches[0]?.expires_on || null;
-        const saldoKompTanggalBelumDiatur = false;
-        const saldoKompSudahKedaluwarsa = false;
         const saldoCutiKompensasi = Number(data.saldo_cuti_kompensasi || 0);
         const saldoTahunan = data.saldo_cuti_tahunan !== undefined ? data.saldo_cuti_tahunan : 0;
         const saldoCutiBesar = Number(data.saldo_cuti_besar || 0);
@@ -1971,8 +1967,22 @@
         document.getElementById('profileTanggalBergabungText').innerText = tampilkanTanggalKepegawaian(data.tanggal_bergabung);
         document.getElementById('profileTanggalBerakhirText').innerText = tampilkanTanggalKepegawaian(data.tanggal_berakhir);
         document.getElementById('profileSaldoText').innerText = `${saldoCutiKompensasi} Hari`;
-        document.getElementById('profileSaldoKompAktif').innerText = saldoKompAktifSejak ? tampilkanTanggalKepegawaian(saldoKompAktifSejak) : 'Belum ditetapkan';
-        document.getElementById('profileSaldoKompExpiry').innerText = saldoKompKedaluwarsa ? tampilkanTanggalKepegawaian(saldoKompKedaluwarsa) + (saldoKompSudahKedaluwarsa ? ' (Kedaluwarsa)' : '') : 'Belum ditetapkan';
+        const kompBatchContainer = document.getElementById('profileSaldoKompBatches');
+        if (kompBatchContainer) {
+          const escapeKompText = value => String(value ?? '-').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+          kompBatchContainer.innerHTML = validKompBatches.length
+            ? validKompBatches.map((batch,index) => {
+                const aktif = batch.active_from ? tampilkanTanggalKepegawaian(batch.active_from) : 'Tanggal aktif belum ditetapkan';
+                const kedaluwarsa = batch.expires_on ? tampilkanTanggalKepegawaian(batch.expires_on) : 'Tidak ditetapkan';
+                return '<div style="background:rgba(255,255,255,.75);border:1px solid #d6e5f5;border-radius:8px;padding:8px;font-size:11px;color:#334155;">' +
+                  '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b>Saldo '+(index+1)+'</b><b style="color:#234d78;">'+Number(batch.remaining_days||0)+' hari tersisa</b></div>' +
+                  '<div style="margin-top:4px;">Aktif sejak: '+escapeKompText(aktif)+'</div>' +
+                  '<div>Kedaluwarsa: <b>'+escapeKompText(kedaluwarsa)+'</b></div>' +
+                  (batch.note ? '<div style="margin-top:3px;color:#64748b;">'+escapeKompText(batch.note)+'</div>' : '') +
+                  '</div>';
+              }).join('')
+            : '<small style="color:#64748b;">Belum ada saldo CKOMP aktif.</small>';
+        }
         document.getElementById('profileSaldoTahunanText').innerText = `${saldoTahunan} Hari`;
         document.getElementById('profileSaldoBesarText').innerText = `${saldoCutiBesar} Hari`;
         document.getElementById('saldoBesarDisplay').innerText = `🏖️ Cuti Besar (CB): ${saldoCutiBesar} Hari`;
