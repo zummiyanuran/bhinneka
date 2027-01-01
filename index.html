@@ -637,37 +637,10 @@
         <div id="adminDirectoryLoadStatus" class="admin-record-meta" role="status" style="margin:0 0 10px;">Memuat data pegawai...</div>
         <div id="adminUserList" aria-live="polite"></div>
 
-      </section>
-
-      <section id="adminPageData" class="admin-page hidden">
-        <h3>Pusat Data &amp; Administrasi</h3>
-        <p style="margin:-6px 0 16px;color:#6b5c76;font-size:13px;">Pusat seluruh proses impor, ekspor, dan administrasi massal. Periksa pratinjau sebelum memproses data.</p>
-        <div class="employee-detail-section">
-          <h4>Ekspor Data</h4>
-          <div class="admin-actions">
-            <button type="button" class="btn-excel" onclick="exportDataKepegawaian()">Ekspor Data Kepegawaian</button>
-            <button type="button" class="btn-excel" onclick="exportToExcel()">Ekspor Presensi Excel</button>
-            <button type="button" class="btn-pdf" onclick="exportToPDF()">Ekspor Presensi PDF</button>
-            <button type="button" class="btn-excel" onclick="exportLemburToExcel()">Ekspor Lembur Excel</button>
-          </div>
-          <small>Ekspor presensi mengikuti periode yang dipilih pada halaman Kehadiran &amp; Shift.</small>
-        </div>
-        <div class="employee-detail-section">
-          <h4>Import Jadwal Shift</h4>
-          <p class="admin-record-meta">Format Excel: Email, Date/Tanggal, Shift. Satu baris untuk satu pegawai pada satu tanggal. Shift yang diimpor langsung berstatus Disetujui dan menggantikan jadwal pada tanggal yang sama.</p>
-          <input type="file" id="adminBulkShiftFile" accept=".xlsx,.xls">
-          <div class="admin-actions">
-            <button type="button" class="btn-purple" id="adminBulkShiftPreviewBtn" onclick="previewBulkShiftImport()">Periksa File Shift</button>
-            <button type="button" class="btn-secondary" id="adminBulkShiftImportBtn" style="display:none;" onclick="importBulkShiftRows()">Proses Import Shift</button>
-          </div>
-          <div id="adminBulkShiftPreview" class="admin-record-detail" role="status"></div>
-          <div id="adminBulkShiftResult" class="admin-record-detail" role="status"></div>
-        </div>
-        <div class="employee-detail-section">
-          <h4>Administrasi Akun &amp; Pengelolaan Massal</h4>
-
-          <summary style="cursor:pointer;font-weight:700;color:#4a315e;">Administrasi akun dan pengelolaan massal</summary>
-                <div id="tabAdmin">
+        <details class="employee-detail-section" style="margin-top:18px;">
+          <summary style="cursor:pointer;font-weight:700;color:#4a315e;font-size:16px;padding:4px 0;">Administrasi Akun &amp; Pengelolaan Massal</summary>
+          <p class="admin-record-meta" style="margin:8px 0 14px;">Fitur administrasi akun hanya ditampilkan di Employee Directory agar terpisah dari proses impor dan ekspor data.</p>
+        <div id="tabAdmin">
         <h4 style="margin-bottom:8px;">Manajemen Akun Baru</h4>
         <div style="background:#f8fafc; padding:10px; border-radius:8px; text-align:left; margin-bottom:12px;">
           <input type="text" id="adminNewName" placeholder="Nama Lengkap">
@@ -748,6 +721,33 @@
         <!-- TAB SUPER ADMIN: KELOLA AKUN -->
 
         
+        </div>
+        </details>
+      </section>
+
+      <section id="adminPageData" class="admin-page hidden">
+        <h3>Pusat Data &amp; Administrasi</h3>
+        <p style="margin:-6px 0 16px;color:#6b5c76;font-size:13px;">Pusat seluruh proses impor, ekspor, dan administrasi massal. Periksa pratinjau sebelum memproses data.</p>
+        <div class="employee-detail-section">
+          <h4>Ekspor Data</h4>
+          <div class="admin-actions">
+            <button type="button" class="btn-excel" onclick="exportDataKepegawaian()">Ekspor Data Kepegawaian</button>
+            <button type="button" class="btn-excel" onclick="exportToExcel()">Ekspor Presensi Excel</button>
+            <button type="button" class="btn-pdf" onclick="exportToPDF()">Ekspor Presensi PDF</button>
+            <button type="button" class="btn-excel" onclick="exportLemburToExcel()">Ekspor Lembur Excel</button>
+          </div>
+          <small>Ekspor presensi mengikuti periode yang dipilih pada halaman Kehadiran &amp; Shift.</small>
+        </div>
+        <div class="employee-detail-section">
+          <h4>Import Jadwal Shift</h4>
+          <p class="admin-record-meta">Format Excel: Email, Date/Tanggal, Shift. Satu baris untuk satu pegawai pada satu tanggal. Shift yang diimpor langsung berstatus Disetujui dan menggantikan jadwal pada tanggal yang sama.</p>
+          <input type="file" id="adminBulkShiftFile" accept=".xlsx,.xls">
+          <div class="admin-actions">
+            <button type="button" class="btn-purple" id="adminBulkShiftPreviewBtn" onclick="previewBulkShiftImport()">Periksa File Shift</button>
+            <button type="button" class="btn-secondary" id="adminBulkShiftImportBtn" style="display:none;" onclick="importBulkShiftRows()">Proses Import Shift</button>
+          </div>
+          <div id="adminBulkShiftPreview" class="admin-record-detail" role="status"></div>
+          <div id="adminBulkShiftResult" class="admin-record-detail" role="status"></div>
         </div>
       </section>
 
