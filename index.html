@@ -3615,14 +3615,25 @@
       const rows = [{
         'Email': 'pegawai@komnasperempuan.go.id',
         'Cuti Tahunan': 12,
-        'Cuti Kompensasi': 0,
+        'Cuti Kompensasi': 1,
+        'CKOMP Aktif Sejak': '2027-01-01',
         'Cuti Besar': 0
       }];
       const ws = XLSX.utils.json_to_sheet(rows);
-      ws['!cols'] = [{wch:36},{wch:18},{wch:20},{wch:16}];
+      ws['!cols'] = [{wch:36},{wch:18},{wch:20},{wch:22},{wch:16}];
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Update Saldo Cuti');
       XLSX.writeFile(wb, 'Template_Update_Saldo_Cuti_BHINNEKA.xlsx');
+    }
+
+    function bulkAddMonths(dateString, months) {
+      if (!dateString) return '';
+      const [y,m,d] = dateString.split('-').map(Number);
+      const targetMonth = m - 1 + months;
+      const targetYear = y + Math.floor(targetMonth / 12);
+      const month = targetMonth % 12;
+      const lastDay = new Date(targetYear, month + 1, 0).getDate();
+      return [targetYear,String(month+1).padStart(2,'0'),String(Math.min(d,lastDay)).padStart(2,'0')].join('-');
     }
 
     async function previewBulkLeaveUpdate() {
@@ -3663,19 +3674,34 @@
           fields.forEach(([key,raw,label]) => {
             if (raw === '' || raw === null || raw === undefined) return;
             const value = typeof raw === 'number' ? raw : Number(String(raw).trim().replace(',','.'));
-            if (!Number.isFinite(value) || value < 0) errors.push('Baris '+(index+2)+': '+label+' harus berupa angka nol atau lebih.');
+            if (!Number.isInteger(value) || value < 0) errors.push('Baris '+(index+2)+': '+label+' harus berupa angka bulat nol atau lebih.');
             else { values[key] = value; provided++; }
           });
+          const activeRaw = get(row,['ckompaktifsejak','tanggalaktifckomp','tanggalaktifcutikompensasi','saldocutikompensasiaktifsejak']);
+          const activeDate = activeRaw === '' || activeRaw === null || activeRaw === undefined
+            ? (profile?.saldo_cuti_kompensasi_aktif_sejak || null)
+            : bulkDate(activeRaw);
+          const nextKompBalance = Object.prototype.hasOwnProperty.call(values,'saldo_cuti_kompensasi')
+            ? values.saldo_cuti_kompensasi
+            : Number(profile?.saldo_cuti_kompensasi || 0);
+          if (nextKompBalance > 0 && !activeDate) errors.push('Baris '+(index+2)+': saldo CKOMP lebih dari 0 wajib memiliki CKOMP Aktif Sejak.');
+          if (activeRaw !== '' && activeRaw !== null && activeRaw !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(activeDate || '')) errors.push('Baris '+(index+2)+': CKOMP Aktif Sejak harus berupa tanggal yang valid.');
+          if (Object.prototype.hasOwnProperty.call(values,'saldo_cuti_kompensasi')) {
+            values.saldo_cuti_kompensasi_aktif_sejak = nextKompBalance > 0 ? activeDate : null;
+          } else if (activeRaw !== '' && activeRaw !== null && activeRaw !== undefined) {
+            values.saldo_cuti_kompensasi_aktif_sejak = activeDate;
+          }
           if (!email) errors.push('Baris '+(index+2)+': Email wajib diisi.');
           if (email && !profile) errors.push('Baris '+(index+2)+': email tidak ditemukan ('+email+').');
           if (email && seen.has(email)) errors.push('Baris '+(index+2)+': email duplikat ('+email+').');
           if (email) seen.add(email);
-          if (!provided) errors.push('Baris '+(index+2)+': isi minimal satu kolom saldo cuti.');
+          if (!provided && !values.saldo_cuti_kompensasi_aktif_sejak) errors.push('Baris '+(index+2)+': isi minimal satu kolom saldo atau tanggal aktif CKOMP.');
           return {
             email,
             user_id: profile?.id || null,
             name: profile?.nama_lengkap || profile?.full_name || email,
             values,
+            activeDate: Object.prototype.hasOwnProperty.call(values,'saldo_cuti_kompensasi_aktif_sejak') ? values.saldo_cuti_kompensasi_aktif_sejak : (profile?.saldo_cuti_kompensasi_aktif_sejak || null),
             before: {
               saldo_cuti_tahunan: Number(profile?.saldo_cuti_tahunan ?? 0),
               saldo_cuti_kompensasi: Number(profile?.saldo_cuti_kompensasi ?? 0),
@@ -3689,12 +3715,13 @@
           bulkLeaveUpdateRows = [];
           return;
         }
-        const label = (key) => ({saldo_cuti_tahunan:'CT',saldo_cuti_kompensasi:'CKOMP',saldo_cuti_besar:'CB'})[key];
+        const label = (key) => ({saldo_cuti_tahunan:'CT',saldo_cuti_kompensasi:'CKOMP',saldo_cuti_besar:'CB'})[key] || key;
         const lines = bulkLeaveUpdateRows.slice(0,30).map(row => {
-          const changes = Object.keys(row.values).map(key => label(key)+': '+row.before[key]+' → '+row.values[key]).join(', ');
-          return row.name+' ('+row.email+') | '+changes;
+          const changes = Object.keys(row.values).filter(key=>key!=='saldo_cuti_kompensasi_aktif_sejak').map(key => label(key)+': '+row.before[key]+' → '+row.values[key]).join(', ');
+          const expiry = row.activeDate ? bulkAddMonths(row.activeDate,2) : 'Belum ditetapkan';
+          return row.name+' ('+row.email+') | '+(changes || 'Tanggal aktif CKOMP diperbarui')+' | CKOMP aktif: '+(row.activeDate||'Belum ditetapkan')+' | Kedaluwarsa: '+expiry;
         });
-        preview.innerHTML = '<b>'+bulkLeaveUpdateRows.length+' pegawai siap diperbarui.</b><br>Nilai yang diisi akan menggantikan saldo saat ini, bukan menambahkannya. Kolom kosong tetap dipertahankan.' +
+        preview.innerHTML = '<b>'+bulkLeaveUpdateRows.length+' pegawai siap diperbarui.</b><br>Nilai yang diisi akan menggantikan saldo saat ini, bukan menambahkannya. Tanggal aktif CKOMP berlaku 2 bulan; kolom tanggal kosong mempertahankan tanggal lama.' +
           '<div style="margin-top:8px;white-space:pre-line;">'+lines.map(x=>esc(x)).join('\n')+'</div>' +
           (bulkLeaveUpdateRows.length>30?'<small>Menampilkan 30 baris pertama dari '+bulkLeaveUpdateRows.length+' pegawai.</small>':'');
         processBtn.style.display = 'inline-block';
@@ -3709,7 +3736,7 @@
       const result = document.getElementById('adminBulkLeaveResult');
       if (userProfile?.role !== 'superadmin') return alert('Akses khusus Super Admin.');
       if (!bulkLeaveUpdateRows.length) return alert('Periksa file saldo cuti terlebih dahulu.');
-      if (!confirm('Perbarui saldo cuti '+bulkLeaveUpdateRows.length+' pegawai? Nilai pada Excel akan menggantikan saldo saat ini.')) return;
+      if (!confirm('Perbarui saldo cuti '+bulkLeaveUpdateRows.length+' pegawai? Nilai pada Excel akan menggantikan saldo saat ini. Masa berlaku CKOMP adalah 2 bulan dari tanggal aktif.')) return;
       btn.disabled = true;
       result.textContent = 'Memperbarui saldo cuti...';
       let updated = 0, failed = [];
