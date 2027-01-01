@@ -975,6 +975,10 @@
           <input type="text" id="adminNewName" placeholder="Nama Lengkap">
           <input type="email" id="adminNewEmail" placeholder="Email Pengguna">
           <input type="tel" id="adminNewPhone" placeholder="Nomor Telepon / WA">
+          <label style="font-size:11px;">Agama:</label>
+          <select id="adminNewReligion"><option value="">-- Pilih Agama --</option><option>Islam</option><option>Kristen</option><option>Katolik</option><option>Hindu</option><option>Buddha</option><option>Konghucu</option><option>Kepercayaan terhadap Tuhan Yang Maha Esa</option><option>Lainnya</option></select>
+          <label style="font-size:11px;">Jenis Kelamin:</label>
+          <select id="adminNewGender"><option value="">-- Pilih Jenis Kelamin --</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option><option value="Lainnya">Lainnya</option></select>
           <input type="password" id="adminNewPassword" placeholder="Password (Min. 6 Karakter)">
           
           <label style="font-size:11px;">Role Akses Sistem:</label>
@@ -3393,7 +3397,7 @@
     }
     function downloadBulkEmployeeTemplate() {
       if(userProfile?.role!=='superadmin') return alert('Akses khusus Super Admin.');
-      const rows=[{'Employee ID':'EMP001','Full Name':'Nama Pegawai','Organization':'Unit Kerja','Job Position':'Staf Bidang/Divisi','Job Level':'Staf Operasional','Join Date':'2027-01-01','End Date':'','Email':'pegawai@komnasperempuan.go.id','Approval Line':'Nama Atasan','Saldo Cuti Tahunan':'','Saldo Cuti Kompensasi':'','Tanggal Aktif Saldo CKOMP':'2027-01-01','Saldo Cuti Besar':''}];
+      const rows=[{'Employee ID':'EMP001','Full Name':'Nama Pegawai','Organization':'Unit Kerja','Job Position':'Staf Bidang/Divisi','Job Level':'Staf Operasional','Religion (Agama)':'Islam','Gender (Jenis Kelamin)':'Laki-laki','Join Date':'2027-01-01','End Date':'','Email':'pegawai@komnasperempuan.go.id','Approval Line':'Nama Atasan','Saldo Cuti Tahunan':'','Saldo Cuti Kompensasi':'','Tanggal Aktif Saldo CKOMP':'2027-01-01','Saldo Cuti Besar':''}];
       const ws=XLSX.utils.json_to_sheet(rows); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Data Pegawai');
       ws['!cols']=[16,28,30,30,26,16,16,36,28,20,22,25,18].map(wch=>({wch}));
       XLSX.writeFile(wb,'Template_Import_Data_Kepegawaian.xlsx');
@@ -3462,6 +3466,8 @@
           'Employee ID': String(p.employee_id || ''),
           'Alamat Email': String(p.email || ''),
           'Nomor Telepon / WA': String(p.phone_number || ''),
+          'Agama': String(p.agama || ''),
+          'Jenis Kelamin': String(p.jenis_kelamin || ''),
           'Posisi (Job Position)': String(p.job_position || ''),
           'Tingkatan (Job Level)': String(p.job_level || ''),
           'Unit Kerja / Divisi': String(p.unit_kerja || ''),
@@ -3611,6 +3617,10 @@
           <input type="email" id="email_${id}" value="${esc(u.email||'')}" readonly>
           <label>Nomor Telepon</label>
           <input type="tel" id="phone_${id}" value="${esc(u.phone_number||'')}" placeholder="Nomor telepon / WhatsApp">
+          <label>Agama</label>
+          <select id="agama_${id}"><option value="">-- Belum diisi --</option>${['Islam','Kristen','Katolik','Hindu','Buddha','Konghucu','Kepercayaan terhadap Tuhan Yang Maha Esa','Lainnya'].map(v=>'<option value="'+v+'" '+(u.agama===v?'selected':'')+'>'+v+'</option>').join('')}</select>
+          <label>Jenis Kelamin</label>
+          <select id="jenisKelamin_${id}"><option value="">-- Belum diisi --</option><option value="Laki-laki" ${u.jenis_kelamin==='Laki-laki'?'selected':''}>Laki-laki</option><option value="Perempuan" ${u.jenis_kelamin==='Perempuan'?'selected':''}>Perempuan</option><option value="Lainnya" ${u.jenis_kelamin==='Lainnya'?'selected':''}>Lainnya</option></select>
           <label>Unit Kerja / Divisi</label>
           <input type="text" id="unit_${id}" value="${esc(u.unit_kerja||'')}">
           <label>Posisi (Job Position)</label>
@@ -4423,6 +4433,8 @@
           unit_kerja:String(get(r,['organization','unitkerja','unitkerjadivisi'])||'').trim(),
           job_position:String(get(r,['jobposition','posisi','jabatan'])||'').trim(),
           job_level:String(get(r,['joblevel','tingkatan','leveljabatan'])||'').trim(),
+          agama:String(get(r,['religion','agama'])||'').trim(),
+          jenis_kelamin:String(get(r,['gender','jeniskelamin','jeniskelaminlainnya'])||'').trim(),
           tanggal_bergabung:bulkDate(get(r,['joindate','tanggalbergabung'])),
           tanggal_berakhir:bulkDate(get(r,['enddate','tanggalberakhir'])),
           saldo_cuti_tahunan:get(r,['saldocutitahunan','saldotahunan','ct']),
@@ -4437,6 +4449,8 @@
         bulkUserRows.forEach(x=>{
           const nameKey=bulkNormalizeName(x.full_name);
           if(!x.full_name||!x.unit_kerja||!x.job_position) errors.push('Baris '+x.row_number+': Full Name, Organization, dan Job Position wajib diisi.');
+          if(x.agama&&!['Islam','Kristen','Katolik','Hindu','Buddha','Konghucu','Kepercayaan terhadap Tuhan Yang Maha Esa','Lainnya'].includes(x.agama)) errors.push('Baris '+x.row_number+': nilai Religion tidak dikenal.');
+          if(x.jenis_kelamin&&!['Laki-laki','Perempuan','Lainnya'].includes(x.jenis_kelamin)) errors.push('Baris '+x.row_number+': Gender harus Laki-laki, Perempuan, atau Lainnya.');
           if(nameKey&&seenNames.has(nameKey)) errors.push('Baris '+x.row_number+': Nama Pegawai duplikat dalam file ('+x.full_name+').');
           if(nameKey) seenNames.add(nameKey);
           const matches=profiles.filter(p=>bulkNormalizeName(p.nama_lengkap||p.full_name)===nameKey);
@@ -4842,6 +4856,8 @@
     options: {
       data: {
         full_name: name,
+        agama: document.getElementById('adminNewReligion').value || null,
+        jenis_kelamin: document.getElementById('adminNewGender').value || null,
         job_position: document.getElementById('adminNewJobPosition').value || null,
         job_level: document.getElementById('adminNewJobLevel').value || null,
         phone_number: phone,
@@ -4863,6 +4879,8 @@
   document.getElementById('adminNewName').value = '';
   document.getElementById('adminNewEmail').value = '';
   document.getElementById('adminNewPhone').value = '';
+  document.getElementById('adminNewReligion').value = '';
+  document.getElementById('adminNewGender').value = '';
   document.getElementById('adminNewJobLevel').value = '';
   document.getElementById('adminNewJobPosition').value = '';
   document.getElementById('adminNewPassword').value = '';
@@ -4931,6 +4949,8 @@
       const unitBaru = document.getElementById(`unit_${targetUserId}`).value.trim();
       const employeeIdBaru = document.getElementById(`employeeId_${targetUserId}`).value.trim();
       const phoneBaru = document.getElementById(`phone_${targetUserId}`).value.trim();
+      const agamaBaru = document.getElementById(`agama_${targetUserId}`).value;
+      const jenisKelaminBaru = document.getElementById(`jenisKelamin_${targetUserId}`).value;
       const jobPositionBaru = document.getElementById(`jobPosition_${targetUserId}`).value;
       const jobLevelBaru = document.getElementById(`jobLevel_${targetUserId}`).value;
       const saldoBaru = parseInt(document.getElementById(`saldo_${targetUserId}`).value) || 0;
@@ -4953,6 +4973,8 @@
         role: roleBaru,
         employee_id: employeeIdBaru || null,
         phone_number: phoneBaru || null,
+        agama: agamaBaru || null,
+        jenis_kelamin: jenisKelaminBaru || null,
         unit_kerja: unitBaru,
         job_position: jobPositionBaru || null,
         job_level: jobLevelBaru || null,
