@@ -790,7 +790,7 @@
           <div><b>Tanggal Bergabung:</b> <span id="profileTanggalBergabungText">-</span></div>
           <div><b>Tanggal Berakhir:</b> <span id="profileTanggalBerakhirText">-</span></div>
           <div><b>Saldo Cuti Tahunan (CT):</b> <span id="profileSaldoTahunanText">0 Hari</span></div>
-          <div id="profileSaldoTahunanHistory" style="margin-top:8px;"></div>
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;"><b style="display:block;margin-bottom:6px;">Riwayat Saldo Cuti</b><div id="profileSaldoTahunanHistory"></div></div>
           <div><b>Saldo Cuti Kompensasi (CKOMP):</b> <span id="profileSaldoText">0 Hari</span></div>
           <div><b>Aktif sejak:</b> <span id="profileSaldoKompAktif">Belum ditetapkan</span></div>
           <div><b>Kedaluwarsa pada:</b> <span id="profileSaldoKompExpiry">Belum ditetapkan</span></div>
@@ -2781,7 +2781,7 @@
           </div>
         </div>
         <div class="employee-detail-section">
-          <h4>Riwayat Saldo Cuti Tahunan</h4>
+          <h4>Riwayat Saldo Cuti</h4>
           <div id="adminAnnualLeaveHistory_${id}" class="admin-record-detail">Memuat riwayat saldo...</div>
         </div>
         <div class="employee-detail-section">
@@ -3975,7 +3975,7 @@
         let html = '<div style="overflow-x:auto"><table class="admin-data-table" style="width:100%;min-width:560px;font-size:12px"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Aktivitas</th><th>Perubahan</th><th>Saldo setelah</th><th>Keterangan</th></tr></thead><tbody>';
         html += records.map(r=>'<tr><td>'+esc(tanggal(r.date))+'</td><td>'+esc(r.kind)+'</td><td>'+esc(r.movement)+'</td><td>'+esc(r.days)+'</td><td>'+esc(r.balance)+'</td><td>'+esc(r.detail)+'</td></tr>').join('');
         html += '</tbody></table></div>';
-        if (!records.length) html = '<small>Belum ada riwayat perubahan atau pengajuan cuti.</small>';
+        if (!records.length) html = '<small style="color:#64748b">Belum ada transaksi saldo atau pengajuan cuti yang tercatat untuk akun ini.</small>';
         container.innerHTML = html;
       } catch (err) {
         console.error('Gagal memuat riwayat saldo cuti:', err);
