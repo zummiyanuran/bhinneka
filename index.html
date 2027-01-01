@@ -3930,37 +3930,56 @@
     async function muatRiwayatSaldoTahunan(targetUserId, containerId, isAdmin = false) {
       const container = document.getElementById(containerId);
       if (!container || !targetUserId) return;
-      container.innerHTML = '<small>Memuat riwayat saldo cuti tahunan...</small>';
+      container.innerHTML = '<small>Memuat seluruh riwayat saldo cuti...</small>';
       const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
       const tanggal = value => value ? tampilkanTanggalKepegawaian(value) : '-';
+      const records = [];
       try {
-        const [grantsResult, rolloverResult] = await Promise.all([
+        const results = await Promise.all([
           supabaseClient.from('annual_leave_grants').select('grant_year,grant_type,days,granted_on,created_at').eq('user_id', targetUserId).order('granted_on', {ascending:false}),
-          supabaseClient.from('annual_leave_rollovers').select('leave_year,previous_balance,carried_days,expired_days,new_year_grant,processed_on').eq('user_id', targetUserId).order('leave_year', {ascending:false})
+          supabaseClient.from('annual_leave_rollovers').select('leave_year,previous_balance,carried_days,expired_days,new_year_grant,processed_on').eq('user_id', targetUserId).order('leave_year', {ascending:false}),
+          supabaseClient.from('compensation_leave_ledger').select('transaction_type,days,balance_after,active_from,expires_on,description,created_at').eq('user_id', targetUserId).order('created_at', {ascending:false}),
+          supabaseClient.from('leave_balance_ledger').select('leave_type,transaction_type,days,balance_after,description,created_at').eq('user_id', targetUserId).order('created_at', {ascending:false}),
+          supabaseClient.from('requests').select('type,shift_choice,date,end_date,leave_days,status,description,created_at,cancelled_at,cancellation_reason').eq('user_id', targetUserId).eq('type','cuti').order('created_at', {ascending:false}).limit(500)
         ]);
-        if (grantsResult.error) throw grantsResult.error;
-        if (rolloverResult.error) throw rolloverResult.error;
-        const grants = grantsResult.data || [];
-        const rollovers = rolloverResult.data || [];
-        let html = '';
-        if (rollovers.length) {
-          html += '<b>Rollover tahunan</b><div style="overflow-x:auto"><table class="admin-data-table" style="width:100%;font-size:12px;margin:6px 0 12px"><thead><tr><th>Tahun</th><th>Saldo sebelumnya</th><th>Dibawa</th><th>Hangus</th><th>Hak baru</th></tr></thead><tbody>';
-          html += rollovers.map(r => '<tr><td>'+esc(r.leave_year)+'</td><td>'+esc(r.previous_balance)+' hari</td><td>'+esc(r.carried_days)+' hari</td><td>'+esc(r.expired_days)+' hari</td><td>'+esc(r.new_year_grant)+' hari</td></tr>').join('');
-          html += '</tbody></table></div>';
-        }
-        if (grants.length) {
-          html += '<b>Riwayat pemberian saldo</b><ul style="margin:6px 0 0 18px;padding:0">';
-          html += grants.map(g => {
-            const label = g.grant_type === 'annual_january' ? 'Saldo tahunan 1 Januari' : (g.grant_type === 'anniversary_prorata' ? 'Prorata ulang tahun masa kerja' : g.grant_type);
-            return '<li style="margin:4px 0">'+esc(label)+': <b>+'+esc(g.days)+' hari</b> pada '+esc(tanggal(g.granted_on))+' ('+esc(g.grant_year)+')</li>';
-          }).join('');
-          html += '</ul>';
-        }
-        if (!html) html = '<small>Belum ada catatan pemberian atau rollover saldo cuti tahunan.</small>';
+        for (const result of results) if (result.error) throw result.error;
+        const [grantsResult, rolloverResult, kompResult, balanceResult, requestResult] = results;
+        (grantsResult.data || []).forEach(g => records.push({
+          date:g.granted_on || g.created_at, kind:'CT', movement:'Penambahan',
+          days:'+'+g.days+' hari', balance:'-',
+          detail:g.grant_type==='annual_january'?'Hak cuti tahunan 1 Januari':g.grant_type==='anniversary_prorata'?'Prorata ulang tahun masa kerja':'Pemberian saldo cuti tahunan'
+        }));
+        (rolloverResult.data || []).forEach(r => records.push({
+          date:r.processed_on, kind:'CT', movement:'Rollover tahun '+r.leave_year,
+          days:'Dibawa '+r.carried_days+' hari · Hangus '+r.expired_days+' hari',
+          balance:'Saldo sebelumnya '+r.previous_balance+' hari',
+          detail:'Hak baru tahun berjalan: '+r.new_year_grant+' hari'
+        }));
+        (kompResult.data || []).forEach(r => records.push({
+          date:r.created_at, kind:'CKOMP', movement:r.transaction_type,
+          days:(r.transaction_type==='use'?'-':'+')+r.days+' hari',
+          balance:r.balance_after+' hari',
+          detail:(r.description||'Perubahan saldo CKOMP')+' · Aktif '+tanggal(r.active_from)+' · Kedaluwarsa '+tanggal(r.expires_on)
+        }));
+        (balanceResult.data || []).forEach(r => records.push({
+          date:r.created_at, kind:r.leave_type, movement:r.transaction_type,
+          days:(Number(r.days)>0?'+':'')+r.days+' hari', balance:r.balance_after+' hari',
+          detail:r.description || 'Penyesuaian saldo'
+        }));
+        (requestResult.data || []).forEach(r => records.push({
+          date:r.created_at, kind:r.shift_choice || 'Cuti', movement:'Pengajuan '+(r.status||''),
+          days:(r.leave_days||1)+' hari', balance:'-',
+          detail:tanggal(r.date)+(r.end_date?' s.d. '+tanggal(r.end_date):'')+(r.cancellation_reason?' · Alasan pembatalan: '+r.cancellation_reason:'')
+        }));
+        records.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+        let html = '<div style="overflow-x:auto"><table class="admin-data-table" style="width:100%;min-width:560px;font-size:12px"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Aktivitas</th><th>Perubahan</th><th>Saldo setelah</th><th>Keterangan</th></tr></thead><tbody>';
+        html += records.map(r=>'<tr><td>'+esc(tanggal(r.date))+'</td><td>'+esc(r.kind)+'</td><td>'+esc(r.movement)+'</td><td>'+esc(r.days)+'</td><td>'+esc(r.balance)+'</td><td>'+esc(r.detail)+'</td></tr>').join('');
+        html += '</tbody></table></div>';
+        if (!records.length) html = '<small>Belum ada riwayat perubahan atau pengajuan cuti.</small>';
         container.innerHTML = html;
       } catch (err) {
-        console.error('Gagal memuat riwayat saldo cuti tahunan:', err);
-        container.innerHTML = '<small style="color:#b91c1c">Riwayat saldo cuti tahunan belum dapat dimuat: '+esc(err.message || err)+'</small>';
+        console.error('Gagal memuat riwayat saldo cuti:', err);
+        container.innerHTML = '<small style="color:#b91c1c">Riwayat saldo cuti belum dapat dimuat: '+esc(err.message || err)+'</small>';
       }
     }
 
