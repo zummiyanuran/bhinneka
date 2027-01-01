@@ -562,6 +562,15 @@
           <label for="approvalSearchInput" style="font-size:11px; font-weight:bold; display:block;">Pencarian:</label>
           <input type="text" id="approvalSearchInput" placeholder="🔍 Cari nama, email, jenis, tanggal, detail, jabatan, atau unit..." oninput="muatDaftarPersetujuan()" style="margin-bottom:8px;">
 
+          <label for="approvalTypeFilter" style="font-size:11px; font-weight:bold; display:block;">Kelompok Jenis Pengajuan:</label>
+          <select id="approvalTypeFilter" onchange="muatDaftarPersetujuan()">
+            <option value="ALL">Semua Jenis Pengajuan</option>
+            <option value="claim_absen">Klaim Presensi</option>
+            <option value="cuti">Cuti</option>
+            <option value="lembur">Lembur</option>
+            <option value="shift">Tukar / Perubahan Shift</option>
+          </select>
+
           <label for="approvalStatusFilter" style="font-size:11px; font-weight:bold; display:block;">Filter Status:</label>
           <select id="approvalStatusFilter" onchange="muatDaftarPersetujuan()">
             <option value="Pending">Menunggu Persetujuan</option>
@@ -2487,6 +2496,8 @@
       if (roleFilterBox) roleFilterBox.classList.toggle('hidden', !isSuperAdmin);
       if (!isSuperAdmin && roleFilterEl) roleFilterEl.value = 'ALL';
 
+      const typeFilterEl = document.getElementById('approvalTypeFilter');
+      const selectedType = typeFilterEl?.value || 'ALL';
       const selectedStatus = statusFilterEl?.value || 'Pending';
       const selectedLevel = isSuperAdmin ? (roleFilterEl?.value || 'ALL') : 'ALL';
       const searchKeyword = (searchInputEl?.value || '').trim().toLowerCase();
@@ -2515,6 +2526,7 @@
           const requestStatus = r.status || 'Pending';
 
           if (requestStatus !== selectedStatus) return false;
+          if (selectedType !== 'ALL' && r.type !== selectedType) return false;
 
           if (searchKeyword) {
             const pemohon = (pemohonProfile?.nama_lengkap || pemohonProfile?.full_name || '').toLowerCase();
@@ -2543,10 +2555,12 @@
 
         if (filteredReqs.length === 0) {
           const statusLabel = selectedStatus === 'Pending' ? 'Menunggu Persetujuan' : selectedStatus;
+          const typeNames = {claim_absen:'Klaim Presensi',cuti:'Cuti',lembur:'Lembur',shift:'Tukar / Perubahan Shift'};
+          const typeLabel = selectedType !== 'ALL' ? ` pada kelompok ${typeNames[selectedType] || selectedType}` : '';
           const roleLabel = selectedLevel !== 'ALL' ? ` untuk level jabatan ${selectedLevel}` : '';
           const scopeLabel = isSuperAdmin ? '' : ' dari bawahan langsung Anda';
           const searchLabel = searchKeyword ? ` yang cocok dengan pencarian "<b>${searchInputEl.value}</b>"` : '';
-          list.innerHTML = `<small style='color:#64748b;'>Tidak ada pengajuan berstatus <b>${statusLabel}</b>${roleLabel}${scopeLabel}${searchLabel}.</small>`;
+          list.innerHTML = `<small style='color:#64748b;'>Tidak ada pengajuan berstatus <b>${statusLabel}</b>${typeLabel}${roleLabel}${scopeLabel}${searchLabel}.</small>`;
           return;
         }
 
