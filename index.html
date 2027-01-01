@@ -790,6 +790,7 @@
           <div><b>Tanggal Bergabung:</b> <span id="profileTanggalBergabungText">-</span></div>
           <div><b>Tanggal Berakhir:</b> <span id="profileTanggalBerakhirText">-</span></div>
           <div><b>Saldo Cuti Tahunan (CT):</b> <span id="profileSaldoTahunanText">0 Hari</span></div>
+          <div id="profileSaldoTahunanHistory" style="margin-top:8px;"></div>
           <div><b>Saldo Cuti Kompensasi (CKOMP):</b> <span id="profileSaldoText">0 Hari</span></div>
           <div><b>Aktif sejak:</b> <span id="profileSaldoKompAktif">Belum ditetapkan</span></div>
           <div><b>Kedaluwarsa pada:</b> <span id="profileSaldoKompExpiry">Belum ditetapkan</span></div>
@@ -1856,6 +1857,7 @@
         const validKompBatches = (kompBatches || []).filter(b => Number(b.remaining_days) > 0 && b.expires_on >= new Date().toISOString().slice(0,10));
         data.saldo_cuti_kompensasi = validKompBatches.reduce((sum,b)=>sum+Number(b.remaining_days||0),0);
         userProfile = data;
+        muatRiwayatSaldoTahunan(data.id, 'profileSaldoTahunanHistory', false);
         const nama = data.nama_lengkap || data.full_name || currentUser.email;
         const role = data.role || 'staf_divisi';
         const roleText = formatRoleLabel(role);
@@ -2779,6 +2781,10 @@
           </div>
         </div>
         <div class="employee-detail-section">
+          <h4>Riwayat Saldo Cuti Tahunan</h4>
+          <div id="adminAnnualLeaveHistory_${id}" class="admin-record-detail">Memuat riwayat saldo...</div>
+        </div>
+        <div class="employee-detail-section">
           <h4>Masa Kerja & Approval Line</h4>
           <div class="employee-detail-grid">
             <div><label>Tanggal Bergabung</label><input type="date" id="tanggalBergabung_${id}" value="${esc(u.tanggal_bergabung||'')}"></div>
@@ -2801,6 +2807,7 @@
       const levelSelect=document.getElementById('jobLevel_'+id);
       if(positionSelect) positionSelect.value=u.job_position||u.posisi||'';
       if(levelSelect) levelSelect.value=u.job_level||'';
+      muatRiwayatSaldoTahunan(u.id, 'adminAnnualLeaveHistory_'+id, true);
       container.scrollIntoView({behavior:'smooth',block:'start'});
     }
 
@@ -3920,6 +3927,43 @@
   
   await muatMenuSuperAdmin();
 }
+    async function muatRiwayatSaldoTahunan(targetUserId, containerId, isAdmin = false) {
+      const container = document.getElementById(containerId);
+      if (!container || !targetUserId) return;
+      container.innerHTML = '<small>Memuat riwayat saldo cuti tahunan...</small>';
+      const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      const tanggal = value => value ? tampilkanTanggalKepegawaian(value) : '-';
+      try {
+        const [grantsResult, rolloverResult] = await Promise.all([
+          supabaseClient.from('annual_leave_grants').select('grant_year,grant_type,days,granted_on,created_at').eq('user_id', targetUserId).order('granted_on', {ascending:false}),
+          supabaseClient.from('annual_leave_rollovers').select('leave_year,previous_balance,carried_days,expired_days,new_year_grant,processed_on').eq('user_id', targetUserId).order('leave_year', {ascending:false})
+        ]);
+        if (grantsResult.error) throw grantsResult.error;
+        if (rolloverResult.error) throw rolloverResult.error;
+        const grants = grantsResult.data || [];
+        const rollovers = rolloverResult.data || [];
+        let html = '';
+        if (rollovers.length) {
+          html += '<b>Rollover tahunan</b><div style="overflow-x:auto"><table class="admin-data-table" style="width:100%;font-size:12px;margin:6px 0 12px"><thead><tr><th>Tahun</th><th>Saldo sebelumnya</th><th>Dibawa</th><th>Hangus</th><th>Hak baru</th></tr></thead><tbody>';
+          html += rollovers.map(r => '<tr><td>'+esc(r.leave_year)+'</td><td>'+esc(r.previous_balance)+' hari</td><td>'+esc(r.carried_days)+' hari</td><td>'+esc(r.expired_days)+' hari</td><td>'+esc(r.new_year_grant)+' hari</td></tr>').join('');
+          html += '</tbody></table></div>';
+        }
+        if (grants.length) {
+          html += '<b>Riwayat pemberian saldo</b><ul style="margin:6px 0 0 18px;padding:0">';
+          html += grants.map(g => {
+            const label = g.grant_type === 'annual_january' ? 'Saldo tahunan 1 Januari' : (g.grant_type === 'anniversary_prorata' ? 'Prorata ulang tahun masa kerja' : g.grant_type);
+            return '<li style="margin:4px 0">'+esc(label)+': <b>+'+esc(g.days)+' hari</b> pada '+esc(tanggal(g.granted_on))+' ('+esc(g.grant_year)+')</li>';
+          }).join('');
+          html += '</ul>';
+        }
+        if (!html) html = '<small>Belum ada catatan pemberian atau rollover saldo cuti tahunan.</small>';
+        container.innerHTML = html;
+      } catch (err) {
+        console.error('Gagal memuat riwayat saldo cuti tahunan:', err);
+        container.innerHTML = '<small style="color:#b91c1c">Riwayat saldo cuti tahunan belum dapat dimuat: '+esc(err.message || err)+'</small>';
+      }
+    }
+
     async function simpanPengaturanUser(targetUserId) {
       const roleBaru = document.getElementById(`role_${targetUserId}`).value;
       const unitBaru = document.getElementById(`unit_${targetUserId}`).value.trim();
