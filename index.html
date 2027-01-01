@@ -665,12 +665,18 @@
             <button type="button" class="btn-excel" onclick="exportToExcel()">Ekspor Presensi Excel</button>
             <button type="button" class="btn-pdf" onclick="exportToPDF()">Ekspor Presensi PDF</button>
             <button type="button" class="btn-excel" onclick="exportLemburToExcel()">Ekspor Lembur Excel</button>
+            <button type="button" class="btn-excel" onclick="exportCutiAdminExcel()">Ekspor Data Cuti Excel</button>
+            <button type="button" class="btn-excel" onclick="exportBukuBesarCutiExcel()">Ekspor Buku Besar Cuti</button>
+            <button type="button" class="btn-excel" onclick="exportShiftAdminExcel()">Ekspor Jadwal Shift Excel</button>
           </div>
-          <small>Ekspor presensi mengikuti periode yang dipilih pada halaman Kehadiran &amp; Shift.</small>
+          <small>Ekspor presensi mengikuti periode yang dipilih pada halaman Kehadiran &amp; Shift. Data cuti, buku besar saldo, dan jadwal shift diekspor sebagai file Excel terpisah.</small>
         </div>
         <div class="employee-detail-section">
           <h4>Import Jadwal Shift</h4>
           <p class="admin-record-meta">Format Excel: Email, Date/Tanggal, Shift. Satu baris untuk satu pegawai pada satu tanggal. Shift yang diimpor langsung berstatus Disetujui dan menggantikan jadwal pada tanggal yang sama.</p>
+          <div class="admin-actions" style="margin:8px 0;">
+            <button type="button" class="btn-secondary" onclick="downloadBulkShiftTemplate()">Unduh Template Import Shift</button>
+          </div>
           <input type="file" id="adminBulkShiftFile" accept=".xlsx,.xls">
           <div class="admin-actions">
             <button type="button" class="btn-purple" id="adminBulkShiftPreviewBtn" onclick="previewBulkShiftImport()">Periksa File Shift</button>
@@ -760,6 +766,7 @@
         <h4 style="margin:14px 0 6px;">Upload dan Update Data Pegawai Massal</h4>
         <div style="background:#f8fafc;padding:10px;border:1px solid #e2e8f0;border-radius:8px;text-align:left;margin-bottom:12px;">
           <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel dengan kolom Employee ID, Full Name, Organization, Posisi (Job Position), Tingkatan (Job Level), Join Date, End Date, Email, Approval Line, Saldo Cuti Tahunan, Saldo Cuti Kompensasi, dan Saldo Cuti Besar. Email baru dibuatkan akun dengan password awal <b>123456</b>; email existing akan memperbarui data pegawai tanpa mengubah password, role akses, atau ID akun. Kolom saldo yang dikosongkan pada akun existing tidak akan menimpa saldo saat ini.</small>
+          <button type="button" class="btn-secondary" onclick="downloadBulkEmployeeTemplate()" style="margin-bottom:8px;">Unduh Template Data Kepegawaian</button>
           <input type="file" id="adminBulkUserFile" accept=".xlsx,.xls" style="font-size:11px;">
           <button type="button" class="btn-purple" id="adminBulkPreviewBtn" onclick="previewBulkUsers()">Periksa File dan Tampilkan Ringkasan</button>
           <div id="adminBulkPreview" style="font-size:11px;margin-top:8px;"></div>
@@ -2672,6 +2679,101 @@
         buttons.forEach(b => b.disabled = false);
         setTimeout(() => notice.remove(),15000);
       }
+    }
+
+
+    async function adminFetchAllRows(table, select='*', order='created_at') {
+      const all=[];
+      for(let offset=0;;offset+=500){
+        let query=supabaseClient.from(table).select(select);
+        if(order) query=query.order(order,{ascending:true});
+        const {data,error}=await query.range(offset,offset+499);
+        if(error) throw error;
+        all.push(...(data||[]));
+        if(!data||data.length<500) break;
+      }
+      return all;
+    }
+    async function adminEmployeeNameMap() {
+      const profiles=await adminFetchAllRows('profiles','id,nama_lengkap,full_name,email,employee_id,job_position,job_level,unit_kerja','nama_lengkap');
+      return {profiles,map:new Map(profiles.map(p=>[p.id,p]))};
+    }
+    function adminExportWorkbook(rows,sheetName,fileName) {
+      if(!window.XLSX) throw new Error('Pustaka Excel belum tersedia.');
+      if(!rows?.length) return alert('Tidak ada data untuk diekspor.');
+      const ws=XLSX.utils.json_to_sheet(rows);
+      ws['!cols']=Object.keys(rows[0]).map(k=>({wch:Math.min(42,Math.max(14,k.length+5))}));
+      if(ws['!ref']) ws['!autofilter']={ref:ws['!ref']};
+      const wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb,ws,String(sheetName).slice(0,31));
+      XLSX.writeFile(wb,fileName+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
+    }
+    function adminEnsureSuperAdminExport() {
+      if(userProfile?.role!=='superadmin') throw new Error('Akses khusus Super Admin.');
+    }
+    async function exportCutiAdminExcel() {
+      try {
+        adminEnsureSuperAdminExport();
+        const [{profiles,map},requests]=await Promise.all([
+          adminEmployeeNameMap(),
+          adminFetchAllRows('requests','id,user_id,type,shift_choice,description,date,end_date,leave_days,status,created_at,cancelled_at,cancelled_by,cancellation_reason','date')
+        ]);
+        const rows=requests.filter(r=>['cuti','izin'].includes(String(r.type||'').toLowerCase())).map(r=>{
+          const p=map.get(r.user_id)||{};
+          return {'Nama Pegawai':p.nama_lengkap||p.full_name||'-','Email':p.email||'','Employee ID':p.employee_id||'','Posisi':p.job_position||'','Unit Kerja':p.unit_kerja||'','Jenis Cuti':r.shift_choice||'-','Tanggal Mulai':r.date||'','Tanggal Selesai':r.end_date||r.date||'','Jumlah Hari Kerja':r.leave_days??'','Status':r.status||'','Tanggal Pengajuan':r.created_at||'','Tanggal Pembatalan':r.cancelled_at||'','Alasan Pembatalan':r.cancellation_reason||'','Keterangan':r.description||'','ID Pengajuan':r.id};
+        }).sort((a,b)=>String(a['Tanggal Mulai']).localeCompare(String(b['Tanggal Mulai'])));
+        adminExportWorkbook(rows,'Data Cuti','Data_Cuti_BHINNEKA');
+      } catch(e){alert('Gagal ekspor data cuti: '+(e.message||e));}
+    }
+    async function exportShiftAdminExcel() {
+      try {
+        adminEnsureSuperAdminExport();
+        const [{map},requests]=await Promise.all([
+          adminEmployeeNameMap(),
+          adminFetchAllRows('requests','id,user_id,type,shift_choice,description,date,end_date,status,created_at','date')
+        ]);
+        const rows=requests.filter(r=>String(r.type||'').toLowerCase()==='shift').map(r=>{
+          const p=map.get(r.user_id)||{};
+          return {'Nama Pegawai':p.nama_lengkap||p.full_name||'-','Email':p.email||'','Employee ID':p.employee_id||'','Posisi':p.job_position||'','Unit Kerja':p.unit_kerja||'','Tanggal':r.date||'','Shift':r.shift_choice||'','Tanggal Selesai':r.end_date||r.date||'','Status':r.status||'','Keterangan':r.description||'','ID Jadwal':r.id};
+        }).sort((a,b)=>String(a['Tanggal']).localeCompare(String(b['Tanggal']))||String(a['Nama Pegawai']).localeCompare(String(b['Nama Pegawai']),'id'));
+        adminExportWorkbook(rows,'Jadwal Shift','Jadwal_Shift_BHINNEKA');
+      } catch(e){alert('Gagal ekspor jadwal shift: '+(e.message||e));}
+    }
+    async function exportBukuBesarCutiExcel() {
+      try {
+        adminEnsureSuperAdminExport();
+        const [{map},grants,rollovers,comp,balances,requests]=await Promise.all([
+          adminEmployeeNameMap(),
+          adminFetchAllRows('annual_leave_grants','id,user_id,grant_year,grant_type,days,granted_on,created_at','created_at'),
+          adminFetchAllRows('annual_leave_rollovers','id,user_id,leave_year,previous_balance,carried_days,expired_days,new_year_grant,processed_on,created_at','created_at'),
+          adminFetchAllRows('compensation_leave_ledger','id,user_id,batch_id,transaction_type,days,balance_after,active_from,expires_on,request_id,description,created_at','created_at'),
+          adminFetchAllRows('leave_balance_ledger','id,user_id,leave_type,transaction_type,days,balance_after,description,actor_id,created_at','created_at'),
+          adminFetchAllRows('requests','id,user_id,type,shift_choice,date,end_date,leave_days,status,created_at,cancelled_at,cancellation_reason','created_at')
+        ]);
+        const rows=[];
+        const add=(p,entry)=>rows.push({'Tanggal':entry.date||entry.created_at||'','Nama Pegawai':p?.nama_lengkap||p?.full_name||'-','Email':p?.email||'','Employee ID':p?.employee_id||'','Jenis Saldo':entry.leave_type||'','Aktivitas':entry.activity||'','Perubahan (Hari)':entry.days??'','Saldo Setelah Transaksi':entry.balance_after??'','Tahun':entry.year??'','Aktif Sejak':entry.active_from||'','Kedaluwarsa':entry.expires_on||'','ID Batch':entry.batch_id||'','ID Pengajuan':entry.request_id||'','Keterangan':entry.description||''});
+        grants.forEach(x=>add(map.get(x.user_id),{date:x.granted_on,leave_type:'CT',activity:'Pemberian '+x.grant_type,days:x.days,year:x.grant_year,created_at:x.created_at}));
+        rollovers.forEach(x=>add(map.get(x.user_id),{date:x.processed_on,leave_type:'CT',activity:'Saldo awal tahun / carry over',days:x.carried_days,year:x.leave_year,description:'Saldo sebelumnya '+x.previous_balance+' hari; dibawa '+x.carried_days+' hari; hangus '+x.expired_days+' hari; hibah baru '+x.new_year_grant+' hari.'}));
+        comp.forEach(x=>add(map.get(x.user_id),{date:x.created_at,leave_type:'CKOMP',activity:x.transaction_type,days:x.days,balance_after:x.balance_after,active_from:x.active_from,expires_on:x.expires_on,batch_id:x.batch_id,request_id:x.request_id,description:x.description}));
+        balances.forEach(x=>add(map.get(x.user_id),{date:x.created_at,leave_type:x.leave_type,activity:x.transaction_type,days:x.days,balance_after:x.balance_after,description:x.description}));
+        requests.filter(x=>['cuti','izin'].includes(String(x.type||'').toLowerCase())).forEach(x=>add(map.get(x.user_id),{date:x.created_at,leave_type:x.shift_choice||'Cuti',activity:'Pengajuan cuti: '+(x.status||''),days:x.leave_days,request_id:x.id,description:(x.date||'')+' s.d. '+(x.end_date||x.date||'')+(x.cancellation_reason?' | Pembatalan: '+x.cancellation_reason:'')}));
+        rows.sort((a,b)=>String(a['Tanggal']).localeCompare(String(b['Tanggal']))||String(a['Nama Pegawai']).localeCompare(String(b['Nama Pegawai']),'id'));
+        adminExportWorkbook(rows,'Buku Besar Cuti','Buku_Besar_Cuti_BHINNEKA');
+      } catch(e){alert('Gagal ekspor buku besar cuti: '+(e.message||e));}
+    }
+    function downloadBulkEmployeeTemplate() {
+      if(userProfile?.role!=='superadmin') return alert('Akses khusus Super Admin.');
+      const rows=[{'Employee ID':'EMP001','Full Name':'Nama Pegawai','Organization':'Unit Kerja','Job Position':'Staf Bidang/Divisi','Job Level':'Staf Operasional','Join Date':'2027-01-01','End Date':'','Email':'pegawai@komnasperempuan.go.id','Approval Line':'Nama Atasan','Saldo Cuti Tahunan':'','Saldo Cuti Kompensasi':'','Saldo Cuti Besar':''}];
+      const ws=XLSX.utils.json_to_sheet(rows); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Data Pegawai');
+      ws['!cols']=[16,28,30,30,26,16,16,36,28,20,22,18].map(wch=>({wch}));
+      XLSX.writeFile(wb,'Template_Import_Data_Kepegawaian.xlsx');
+    }
+    function downloadBulkShiftTemplate() {
+      if(userProfile?.role!=='superadmin') return alert('Akses khusus Super Admin.');
+      const rows=[{'Email':'pegawai@komnasperempuan.go.id','Date/Tanggal':'2027-01-04','Shift':'FT (09.00 - 17.00)'},{'Email':'pegawai2@komnasperempuan.go.id','Date/Tanggal':'2027-01-04','Shift':'Day Off (00.00 - 00.00)'}];
+      const ws=XLSX.utils.json_to_sheet(rows); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Jadwal Shift');
+      ws['!cols']=[38,18,34].map(wch=>({wch}));
+      XLSX.writeFile(wb,'Template_Import_Jadwal_Shift.xlsx');
     }
 
     async function exportDataKepegawaian() {
