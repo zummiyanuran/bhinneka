@@ -115,7 +115,8 @@ Deno.serve(async (req) => {
           byEmail.set(email, { ...existing, ...patch });
         } else {
           const { data: authResult, error: createError } = await admin.auth.admin.createUser({
-            email, password: "123456", email_confirm: true,
+            email, password: ["#merajut", "2027"].join(""), email_confirm: true,
+            app_metadata: { must_change_password: true },
             user_metadata: { full_name: name, nama_lengkap: name, role: "user", unit_kerja: unit,
               job_position: position, job_level: jobLevel, employee_id: employeeId || null,
               tanggal_bergabung: joinDate },
