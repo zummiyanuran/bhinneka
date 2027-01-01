@@ -152,6 +152,37 @@
     .rekan-info-badge:nth-child(4) .rekan-info-icon{background:#edf4ef;color:#4e8064}
     .rekan-info-badge:nth-child(5) .rekan-info-icon{background:#fff3e5;color:#a66b2c}
     @media(max-width:600px){.rekan-profile-details{padding:2px 13px 15px}.rekan-profile-trigger{padding:13px}.rekan-info-badges{grid-template-columns:1fr}.rekan-profile-avatar{width:46px;height:46px;flex-basis:46px}}
+    .rekan-contact-details{display:flex;flex-wrap:wrap;gap:9px 18px;margin-top:13px;padding-top:12px;border-top:1px solid #eee9f2;color:#655873;font-size:12px;overflow-wrap:anywhere}
+    .rekan-contact-details span{display:inline-flex;align-items:center;gap:7px;min-width:0}
+    .rekan-contact-details a{color:#5e3a83;text-decoration:none;overflow-wrap:anywhere}
+    .rekan-contact-details a:hover{text-decoration:underline}
+    .rekan-org-toggle{display:inline-flex;align-items:center;gap:8px;margin:4px 0 14px;padding:11px 15px;border:1px solid #d9c9e7;border-radius:11px;background:#f6f0fa;color:#593777;font-weight:700;cursor:pointer}
+    .rekan-org-panel{margin:0 0 16px;padding:16px;border:1px solid #e8deef;border-radius:16px;background:linear-gradient(145deg,#fff,#fbf8fd)}
+    .rekan-org-panel[hidden]{display:none}
+    .rekan-org-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+    .rekan-org-toolbar>div{display:flex;flex-direction:column;gap:4px}
+    .rekan-org-toolbar b{color:#422b59;font-size:14px}
+    .rekan-org-toolbar small{color:#887b92;font-size:11px}
+    .rekan-org-toolbar select{width:auto;min-width:210px;margin:0}
+    .rekan-org-chart{overflow:auto;padding:4px 2px 12px}
+    .rekan-org-tree,.rekan-org-tree ul{position:relative;display:flex;justify-content:center;gap:16px;list-style:none;margin:0;padding:18px 0 0}
+    .rekan-org-tree{padding-top:0;min-width:max-content}
+    .rekan-org-tree li{position:relative;display:flex;flex-direction:column;align-items:center;padding:18px 7px 0}
+    .rekan-org-tree>li{padding-top:0}
+    .rekan-org-tree li::before,.rekan-org-tree li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:18px;border-top:1px solid #d8c9e3}
+    .rekan-org-tree li::after{right:auto;left:50%;border-left:1px solid #d8c9e3}
+    .rekan-org-tree li:only-child::before,.rekan-org-tree li:only-child::after{display:none}
+    .rekan-org-tree li:only-child{padding-top:0}
+    .rekan-org-tree li:first-child::before,.rekan-org-tree li:last-child::after{border:0}
+    .rekan-org-tree li:last-child::before{border-right:1px solid #d8c9e3;border-radius:0 7px 0 0}
+    .rekan-org-tree li:first-child::after{border-radius:7px 0 0 0}
+    .rekan-org-tree ul::before{content:"";position:absolute;top:0;left:50%;height:18px;border-left:1px solid #d8c9e3}
+    .rekan-org-person{width:190px;max-width:190px;padding:11px 12px;border:1px solid #e6dced;border-radius:12px;background:#fff;box-shadow:0 3px 9px rgba(55,35,75,.05);text-align:center}
+    .rekan-org-person strong{display:block;color:#3f2d50;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+    .rekan-org-person small{display:block;margin-top:5px;color:#786987;font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+    .rekan-org-person.is-root{border-color:#cdb7df;background:#f6f0fa}
+    .rekan-org-empty{padding:18px;text-align:center;color:#887b92;font-size:12px}
+    @media(max-width:600px){.rekan-org-toolbar select{width:100%}.rekan-org-panel{padding:12px}.rekan-org-person{width:160px;max-width:160px}}
     .employee-directory-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 16px}
     .employee-directory-summary>div{padding:13px 15px;border:1px solid #e8deef;border-radius:12px;background:#faf7fc}
     .employee-directory-summary strong{display:block;color:#60358b;font-size:22px}
@@ -824,7 +855,15 @@
       <div id="tabRekan" class="hidden">
         <h4>Daftar Rekan Kerja</h4>
         <input type="text" id="rekanSearchInput" placeholder="🔍 Cari nama, email, jabatan, atau unit..." oninput="filterRekanList()" style="margin-bottom:8px;">
-        <div id="rekanList" style="max-height:220px; overflow-y:auto;"></div>
+        <button type="button" id="toggleOrgChartBtn" class="rekan-org-toggle" onclick="toggleRekanOrgChart()">Lihat Bagan Susunan per Unit Kerja</button>
+        <section id="rekanOrgChartPanel" class="rekan-org-panel" hidden>
+          <div class="rekan-org-toolbar">
+            <div><b>Struktur Organisasi</b><small>Hubungan atasan dan anggota tim berdasarkan Approval Line.</small></div>
+            <select id="rekanOrgUnitSelect" onchange="renderRekanOrgChart()" aria-label="Pilih unit kerja"></select>
+          </div>
+          <div id="rekanOrgChart" class="rekan-org-chart"></div>
+        </section>
+        <div id="rekanList" style="max-height:420px; overflow-y:auto;"></div>
       </div>
 
       <!-- TAB 8: PROFIL & FOTO -->
@@ -4326,6 +4365,8 @@
           const unitRekan = String(r.unit_kerja || '').trim() || 'Belum diisi';
           const employeeId = String(r.employee_id || '').trim() || 'Belum diisi';
           const approvalLine = String(r.approval_line_name || '').trim() || 'Belum ditetapkan';
+          const emailRekan = String(r.email || '').trim() || '-';
+          const phoneRekan = String(r.phone_number || '').trim() || '-';
           const avatarRekan = (r.avatar_url && r.avatar_url.trim() !== "")
             ? r.avatar_url
             : `https://ui-avatars.com/api/?name=${encodeURIComponent(namaRekan)}&background=60358b&color=fff`;
@@ -4335,7 +4376,7 @@
             <div class="list-item rekan-profile-card">
               <button type="button" class="rekan-profile-trigger" aria-expanded="false" aria-controls="${detailId}" data-rekan-detail="${detailId}">
                 <img src="${esc(avatarRekan)}" alt="" class="rekan-profile-avatar">
-                <span class="rekan-profile-heading"><b>${esc(namaRekan)}</b><small>Lihat informasi kepegawaian</small></span>
+                <span class="rekan-profile-heading"><b>${esc(namaRekan)}</b><small>Lihat informasi kepegawaian dan kontak</small></span>
                 <span class="rekan-profile-chevron" aria-hidden="true">⌄</span>
               </button>
               <div class="rekan-profile-details" id="${detailId}" hidden>
@@ -4346,6 +4387,10 @@
                   ${info('Tingkatan',tingkatanRekan,'◆')}
                   ${info('Unit Kerja',unitRekan,'⌂')}
                   ${info('Approval Line',approvalLine,'↗')}
+                </div>
+                <div class="rekan-contact-details">
+                  <span>✉ <a href="mailto:${esc(emailRekan)}">${esc(emailRekan)}</a></span>
+                  <span>☎ <a href="tel:${esc(phoneRekan)}">${esc(phoneRekan)}</a></span>
                 </div>
               </div>
             </div>
@@ -4362,6 +4407,59 @@
       } else {
         list.innerHTML = "<small style='color:#64748b;'>Tidak ada rekan yang cocok dengan pencarian.</small>";
       }
+    }
+
+    function toggleRekanOrgChart() {
+      const panel=document.getElementById('rekanOrgChartPanel');
+      const button=document.getElementById('toggleOrgChartBtn');
+      if(!panel||!button)return;
+      const opening=panel.hidden;
+      panel.hidden=!opening;
+      button.textContent=opening?'Sembunyikan Bagan Susunan':'Lihat Bagan Susunan per Unit Kerja';
+      if(opening) setupRekanOrgChart();
+    }
+
+    function setupRekanOrgChart() {
+      const select=document.getElementById('rekanOrgUnitSelect');
+      if(!select)return;
+      const units=[...new Set(dataRekan.map(p=>String(p.unit_kerja||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+      const current=select.value;
+      const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      select.innerHTML='<option value="">Pilih unit kerja</option>'+units.map(u=>'<option value="'+esc(u)+'">'+esc(u)+'</option>').join('');
+      if(units.includes(current))select.value=current;
+      else if(units.length===1)select.value=units[0];
+      renderRekanOrgChart();
+    }
+
+    function renderRekanOrgChart() {
+      const target=document.getElementById('rekanOrgChart');
+      const unit=document.getElementById('rekanOrgUnitSelect')?.value||'';
+      if(!target)return;
+      if(!unit){target.innerHTML='<div class="rekan-org-empty">Pilih unit kerja untuk melihat bagan susunannya.</div>';return;}
+      const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      const people=dataRekan.filter(p=>String(p.unit_kerja||'').trim()===unit);
+      const byId=new Map(people.map(p=>[p.id,p]));
+      const children=new Map(),roots=[];
+      people.forEach(p=>{
+        const parent=byId.get(p.supervisor_id);
+        if(parent&&parent.id!==p.id){
+          if(!children.has(parent.id))children.set(parent.id,[]);
+          children.get(parent.id).push(p);
+        }else roots.push(p);
+      });
+      const visited=new Set();
+      const node=p=>{
+        if(visited.has(p.id))return '';
+        visited.add(p.id);
+        const kids=children.get(p.id)||[];
+        const name=esc(p.nama_lengkap||p.full_name||'Pegawai');
+        const position=esc(p.job_position||'Posisi belum diisi');
+        return '<li><div class="rekan-org-person '+(!p.supervisor_id||!byId.has(p.supervisor_id)?'is-root':'')+'"><strong>'+name+'</strong><small>'+position+'</small></div>'+(kids.length?'<ul>'+kids.map(node).join('')+'</ul>':'')+'</li>';
+      };
+      let html=roots.map(node).join('');
+      const unvisited=people.filter(p=>!visited.has(p.id));
+      if(unvisited.length)html+=unvisited.map(node).join('');
+      target.innerHTML=html?'<ul class="rekan-org-tree">'+html+'</ul>':'<div class="rekan-org-empty">Belum ada data struktur untuk unit ini.</div>';
     }
 
         function filterRekanList() {
@@ -4400,6 +4498,8 @@
       if (searchInput) searchInput.value = '';
 
       renderRekanList(dataRekan);
+      const orgPanel=document.getElementById('rekanOrgChartPanel');
+      if(orgPanel&&!orgPanel.hidden)setupRekanOrgChart();
     }
   </script>
 </body>
