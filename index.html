@@ -1318,7 +1318,8 @@
             const fmt=a=>a?.jam_masuk||(a?.created_at?new Date(a.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}):'');
             const attendanceText=dayAttendance.length?'Masuk: '+(fmt(masuk)||'-')+' · Pulang: '+(fmt(pulang)||'-'):'Belum ada catatan kehadiran';
             const status=dayAttendance.length?'Tercatat':(isWeekend?'Hari libur':'Belum hadir');
-            const shiftEdit=approved?.id?'<button type="button" class="btn-edit-attendance" onclick="editAdminShift(&quot;'+esc(approved.id)+'&quot;,&quot;'+esc(approved.shift_choice||'')+'&quot;)">Edit Shift</button>':'';
+            const shiftRecord=approved||dayShiftRequests.find(r=>r.status==='Pending')||dayShiftRequests[0]||null;
+            const shiftEdit='<button type="button" class="btn-edit-attendance" onclick="editAdminShift(&quot;'+esc(shiftRecord?.id||'')+'&quot;,&quot;'+esc(uid)+'&quot;,&quot;'+date+'&quot;,&quot;'+esc(shift)+'&quot;)">Edit Shift</button>';
             daily.push('<div class="admin-record-detail" style="display:grid;grid-template-columns:74px minmax(130px,1fr) minmax(145px,1.2fr) auto;gap:8px;align-items:center;"><b>'+esc(d.toLocaleDateString('id-ID',{day:'2-digit',month:'short'}))+'</b><span>Shift: '+esc(shift)+(pending?' · Pengajuan menunggu':'')+'</span><span>'+esc(attendanceText)+' · '+esc(status)+'</span><span style="display:flex;gap:5px;flex-wrap:wrap;"><button type="button" class="btn-edit-attendance" onclick="prepareAdminAttendanceEdit(&quot;'+esc(uid)+'&quot;,&quot;'+date+'&quot;)">Edit Kehadiran</button>'+shiftEdit+'</span></div>');
           }
           const count=personAttendance.length;
@@ -2842,60 +2843,24 @@
       });
     }
 
-    async function editAdminShift(requestId,currentValue) {
+    async function editAdminShift(requestId,userId,date,currentValue) {
       if (userProfile?.role !== 'superadmin') return alert('Akses khusus Super Admin.');
-      const options = [
-        'FT (09.00 - 17.00)',
-        'EM (08.00 - 16.00)',
-        'WFH FT (09.00 - 17.00)',
-        'WFH EM (08.00 - 16.00)',
-        'Kegiatan Luar Kantor (09.00 - 17.00)',
-        'S1 (07.00 - 15.00)',
-        'PG (07.00 - 15.00)',
-        'SG (15.00 - 23.00)',
-        'MM (23.00 - 07.00)',
-        'NS1 (10.00 - 18.00)',
-        'NS2 (14.00 - 22.00)',
-        'S2 (09.00 - 17.00)',
-        'Day Off (00.00 - 00.00)'
-      ];
-      const current = String(currentValue || 'FT (09.00 - 17.00)').trim().replace(/^Shift\\s+/i,'');
-      const overlay = document.createElement('div');
-      overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(24,16,35,.48);display:flex;align-items:center;justify-content:center;padding:18px;';
-      const panel = document.createElement('div');
-      panel.style.cssText = 'width:min(100%,440px);background:#fff;border-radius:16px;padding:22px;box-shadow:0 18px 55px rgba(0,0,0,.22);';
-      panel.innerHTML = `
-        <h3 style="margin:0 0 8px;color:#43205f;">Ubah Jadwal Shift</h3>
-        <p style="margin:0 0 14px;color:#64748b;">Pilih salah satu jadwal shift yang tersedia.</p>
-        <label for="adminShiftSelect" style="display:block;font-weight:600;margin-bottom:7px;">Jadwal shift</label>
-        <select id="adminShiftSelect" style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:white;">
-          ${options.map(v => `<option value="${v}">${v}</option>`).join('')}
-        </select>
-        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
-          <button type="button" id="adminShiftCancel" style="padding:10px 17px;border:0;border-radius:9px;background:#eee8f3;color:#43205f;font-weight:600;cursor:pointer;">Batal</button>
-          <button type="button" id="adminShiftSave" style="padding:10px 17px;border:0;border-radius:9px;background:#60358a;color:white;font-weight:600;cursor:pointer;">Simpan</button>
-        </div>`;
-      overlay.appendChild(panel);
-      document.body.appendChild(overlay);
-      const select = panel.querySelector('#adminShiftSelect');
-      const matching = options.find(v => v.toLowerCase() === current.toLowerCase());
-      select.value = matching || options[0];
-      const next = await new Promise(resolve => {
-        panel.querySelector('#adminShiftCancel').addEventListener('click', () => { overlay.remove(); resolve(null); });
-        panel.querySelector('#adminShiftSave').addEventListener('click', () => { const value = select.value; overlay.remove(); resolve(value); });
-        overlay.addEventListener('click', event => {
-          if (event.target === overlay) { overlay.remove(); resolve(null); }
-        });
-      });
-      if (next === null || next === current) return;
-      if (!confirm('Simpan perubahan shift menjadi "' + next + '"?')) return;
+      const options = ['FT (09.00 - 17.00)','EM (08.00 - 16.00)','WFH FT (09.00 - 17.00)','WFH EM (08.00 - 16.00)','Kegiatan Luar Kantor (09.00 - 17.00)','S1 (07.00 - 15.00)','PG (07.00 - 15.00)','SG (15.00 - 23.00)','MM (23.00 - 07.00)','NS1 (10.00 - 18.00)','NS2 (14.00 - 22.00)','S2 (09.00 - 17.00)','Day Off (00.00 - 00.00)'];
+      const current=String(currentValue||'FT (09.00 - 17.00)').trim().replace(/^Shift\\s+/i,'');
+      const overlay=document.createElement('div'); overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(24,16,35,.48);display:flex;align-items:center;justify-content:center;padding:18px;';
+      const panel=document.createElement('div'); panel.style.cssText='width:min(100%,440px);background:#fff;border-radius:16px;padding:22px;box-shadow:0 18px 55px rgba(0,0,0,.22);';
+      panel.innerHTML=`<h3 style="margin:0 0 8px;color:#43205f;">Ubah Jadwal Shift</h3><p style="margin:0 0 14px;color:#64748b;">Pilih jadwal shift untuk tanggal ${date}.</p><label for="adminShiftSelect" style="display:block;font-weight:600;margin-bottom:7px;">Jadwal shift</label><select id="adminShiftSelect" style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:white;">${options.map(v=>`<option value="${v}">${v}</option>`).join('')}</select><div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;"><button type="button" id="adminShiftCancel" style="padding:10px 17px;border:0;border-radius:9px;background:#eee8f3;color:#43205f;font-weight:600;cursor:pointer;">Batal</button><button type="button" id="adminShiftSave" style="padding:10px 17px;border:0;border-radius:9px;background:#60358a;color:white;font-weight:600;cursor:pointer;">Simpan</button></div>`;
+      overlay.appendChild(panel); document.body.appendChild(overlay);
+      const select=panel.querySelector('#adminShiftSelect'); select.value=options.find(v=>v.toLowerCase()===current.toLowerCase())||options[0];
+      const next=await new Promise(resolve=>{let settled=false;const finish=value=>{if(settled)return;settled=true;overlay.remove();resolve(value);};panel.querySelector('#adminShiftCancel').addEventListener('click',()=>finish(null));panel.querySelector('#adminShiftSave').addEventListener('click',()=>finish(select.value));overlay.addEventListener('click',event=>{if(event.target===overlay)finish(null);});});
+      if(next===null||next===current)return;
+      if(!confirm('Simpan perubahan shift menjadi "'+next+'" untuk tanggal '+date+'?'))return;
       try {
-        const {data,error} = await supabaseClient.from('requests').update({shift_choice:next}).eq('id',requestId).eq('type','shift').eq('status','Disetujui').select('id').maybeSingle();
-        if (error) throw error;
-        if (!data) throw new Error('Data shift tidak berubah. Periksa izin akses atau status pengajuan.');
-        alert('Shift berhasil diperbarui.');
-        await refreshAdminAttendanceAndShift();
-      } catch(err) { alert('Gagal mengubah shift: ' + (err.message || err)); }
+        const payload={user_id:userId,type:'shift',shift_choice:next,date,end_date:date,status:'Disetujui',description:'Jadwal ditetapkan atau diperbarui langsung oleh Super Admin.'};
+        const result=requestId?await supabaseClient.from('requests').update(payload).eq('id',requestId).eq('type','shift').select('id').maybeSingle():await supabaseClient.from('requests').insert([payload]).select('id').maybeSingle();
+        if(result.error)throw result.error; if(!result.data)throw new Error('Data shift tidak berubah. Periksa izin akses database.');
+        alert('Jadwal shift berhasil disimpan.'); await refreshAdminAttendanceAndShift();
+      } catch(err){alert('Gagal menyimpan shift: '+(err.message||err));}
     }
 
     async function ambilSemua(tabel, filter = q => q) {
