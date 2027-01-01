@@ -793,6 +793,7 @@
           <div><b>Saldo Cuti Kompensasi (CKOMP):</b> <span id="profileSaldoText">0 Hari</span></div>
           <div><b>Aktif sejak:</b> <span id="profileSaldoKompAktif">Belum ditetapkan</span></div>
           <div><b>Kedaluwarsa pada:</b> <span id="profileSaldoKompExpiry">Belum ditetapkan</span></div>
+          <div id="profileSaldoKompHistory" style="margin-top:8px;"></div>
           <div><b>Saldo Cuti Besar (CB):</b> <span id="profileSaldoBesarText">0 Hari</span></div>
         </div>
 
@@ -1848,6 +1849,12 @@
         return;
       }
       if (data) {
+        const { data: kompBatches, error: kompError } = await supabaseClient.from('compensation_leave_batches')
+          .select('id,granted_days,remaining_days,active_from,expires_on,note,created_at')
+          .eq('user_id', data.id).order('expires_on', {ascending:true});
+        if (kompError) console.warn('Riwayat CKOMP tidak dapat dimuat:', kompError);
+        const validKompBatches = (kompBatches || []).filter(b => Number(b.remaining_days) > 0 && b.expires_on >= new Date().toISOString().slice(0,10));
+        data.saldo_cuti_kompensasi = validKompBatches.reduce((sum,b)=>sum+Number(b.remaining_days||0),0);
         userProfile = data;
         const nama = data.nama_lengkap || data.full_name || currentUser.email;
         const role = data.role || 'staf_divisi';
@@ -1855,12 +1862,15 @@
         const posisiText = String(data.job_position || '').trim() || 'Posisi belum diisi';
         const unit = data.unit_kerja || 'Umum';
         const phone = data.phone_number || '';
-        const saldoKompAktifSejak = data.saldo_cuti_kompensasi_aktif_sejak || null;
-        const saldoKompKedaluwarsa = data.saldo_cuti_kompensasi_kedaluwarsa_pada || null;
-        const hariIniKomp = new Date().toISOString().slice(0,10);
-        const saldoKompSudahKedaluwarsa = !!saldoKompKedaluwarsa && hariIniKomp >= saldoKompKedaluwarsa;
-        const saldoKompTanggalBelumDiatur = Number(data.saldo_cuti_kompensasi || 0) > 0 && !saldoKompAktifSejak;
-        const saldoCutiKompensasi = saldoKompSudahKedaluwarsa || saldoKompTanggalBelumDiatur ? 0 : Number(data.saldo_cuti_kompensasi || 0);
+        const saldoKompAktifSejak = validKompBatches[0]?.active_from || null;
+        const saldoKompKedaluwarsa = validKompBatches[0]?.expires_on || null;
+        const saldoKompTanggalBelumDiatur = false;
+        const saldoKompSudahKedaluwarsa = false;
+        const saldoCutiKompensasi = Number(data.saldo_cuti_kompensasi || 0);
+        const historyEl = document.getElementById('profileSaldoKompHistory');
+        if (historyEl) historyEl.innerHTML = validKompBatches.length
+          ? '<b>Rincian saldo CKOMP:</b><ul style="margin:6px 0 0 18px;">' + validKompBatches.map(b => '<li>' + Number(b.remaining_days) + ' hari tersisa dari ' + Number(b.granted_days) + ' hari · aktif ' + tampilkanTanggalKepegawaian(b.active_from) + ' · kedaluwarsa ' + tampilkanTanggalKepegawaian(b.expires_on) + '</li>').join('') + '</ul>'
+          : '<small>Belum ada saldo Cuti Kompensasi aktif.</small>';
         const saldoTahunan = data.saldo_cuti_tahunan !== undefined ? data.saldo_cuti_tahunan : 0;
         const saldoCutiBesar = Number(data.saldo_cuti_besar || 0);
 
@@ -3738,10 +3748,10 @@
         const label = (key) => ({saldo_cuti_tahunan:'CT',saldo_cuti_kompensasi:'CKOMP',saldo_cuti_besar:'CB'})[key] || key;
         const lines = bulkLeaveUpdateRows.slice(0,30).map(row => {
           const changes = Object.keys(row.values).filter(key=>key!=='saldo_cuti_kompensasi_aktif_sejak').map(key => label(key)+': '+row.before[key]+' → '+row.values[key]).join(', ');
-          const expiry = row.activeDate ? bulkAddMonths(row.activeDate,2) : 'Belum ditetapkan';
-          return row.name+' ('+row.email+') | '+(changes || 'Tanggal aktif CKOMP diperbarui')+' | CKOMP aktif: '+(row.activeDate||'Belum ditetapkan')+' | Kedaluwarsa: '+expiry;
+          const expiry = row.activeDate ? bulkAddMonths(row.activeDate,2) : 'Mengikuti batch saldo yang ada';
+          return row.name+' ('+row.email+') | '+(changes || 'Tidak ada perubahan saldo')+' | CKOMP batch baru aktif: '+(row.activeDate||'Tidak ada batch baru')+' | Kedaluwarsa batch baru: '+(expiry);
         });
-        preview.innerHTML = '<b>'+bulkLeaveUpdateRows.length+' pegawai siap diperbarui.</b><br>Nilai yang diisi akan menggantikan saldo saat ini, bukan menambahkannya. Tanggal aktif CKOMP berlaku 2 bulan; kolom tanggal kosong mempertahankan tanggal lama.' +
+        preview.innerHTML = '<b>'+bulkLeaveUpdateRows.length+' pegawai siap diperbarui.</b><br>Untuk CKOMP, angka pada Excel adalah target saldo total. Jika lebih besar, selisihnya dicatat sebagai batch baru dengan masa berlaku 2 bulan. Jika lebih kecil, pengurangan dilakukan dari batch yang paling dekat kedaluwarsa.' +
           '<div style="margin-top:8px;white-space:pre-line;">'+lines.map(x=>esc(x)).join('\n')+'</div>' +
           (bulkLeaveUpdateRows.length>30?'<small>Menampilkan 30 baris pertama dari '+bulkLeaveUpdateRows.length+' pegawai.</small>':'');
         processBtn.style.display = 'inline-block';
@@ -3756,15 +3766,30 @@
       const result = document.getElementById('adminBulkLeaveResult');
       if (userProfile?.role !== 'superadmin') return alert('Akses khusus Super Admin.');
       if (!bulkLeaveUpdateRows.length) return alert('Periksa file saldo cuti terlebih dahulu.');
-      if (!confirm('Perbarui saldo cuti '+bulkLeaveUpdateRows.length+' pegawai? Nilai pada Excel akan menggantikan saldo saat ini. Masa berlaku CKOMP adalah 2 bulan dari tanggal aktif.')) return;
+      if (!confirm('Perbarui saldo cuti '+bulkLeaveUpdateRows.length+' pegawai? Saldo CKOMP yang bertambah akan dicatat sebagai pemberian saldo baru dengan masa berlaku 2 bulan.')) return;
       btn.disabled = true;
       result.textContent = 'Memperbarui saldo cuti...';
       let updated = 0, failed = [];
       try {
         for (const row of bulkLeaveUpdateRows) {
           try {
-            const {error} = await supabaseClient.from('profiles').update(row.values).eq('id',row.user_id);
-            if (error) throw error;
+            const profileValues = {...row.values};
+            delete profileValues.saldo_cuti_kompensasi;
+            delete profileValues.saldo_cuti_kompensasi_aktif_sejak;
+            if (Object.keys(profileValues).length) {
+              const {error} = await supabaseClient.from('profiles').update(profileValues).eq('id',row.user_id);
+              if (error) throw error;
+            }
+            if (Object.prototype.hasOwnProperty.call(row.values,'saldo_cuti_kompensasi')) {
+              const {error: kompError} = await supabaseClient.rpc('admin_set_compensation_leave_balance', {
+                p_user_id: row.user_id,
+                p_target_balance: row.values.saldo_cuti_kompensasi,
+                p_active_from: row.activeDate || null
+              });
+              if (kompError) throw kompError;
+            } else if (row.values.saldo_cuti_kompensasi_aktif_sejak) {
+              throw new Error('Tanggal aktif tidak dapat diubah tanpa memperbarui jumlah saldo. Gunakan Employee Directory.');
+            }
             updated++;
           } catch(err) {
             failed.push('Baris '+row.row_number+' ('+row.email+'): '+(err.message||err));
@@ -3906,7 +3931,6 @@
       const saldoTahunanBaru = parseInt(document.getElementById(`saldoTahunan_${targetUserId}`).value) || 0;
       const saldoCutiBesarBaru = parseInt(document.getElementById(`saldoBesar_${targetUserId}`).value) || 0;
       const saldoKompAktifSejak = document.getElementById(`saldoKompAktif_${targetUserId}`).value || null;
-      if (saldoBaru > 0 && !saldoKompAktifSejak) { alert('Tanggal aktif saldo Cuti Kompensasi wajib diisi jika saldo lebih dari 0.'); return; }
       const spvBaru = document.getElementById(`spv_${targetUserId}`).value || null;
       const pwdBaru = document.getElementById(`resetPwd_${targetUserId}`).value;
       const tanggalBergabung = document.getElementById(`tanggalBergabung_${targetUserId}`).value || null;
@@ -3926,8 +3950,6 @@
         unit_kerja: unitBaru,
         job_position: jobPositionBaru || null,
         job_level: jobLevelBaru || null,
-        saldo_cuti_kompensasi: saldoBaru,
-        saldo_cuti_kompensasi_aktif_sejak: saldoBaru > 0 ? saldoKompAktifSejak : null,
         saldo_cuti_tahunan: saldoTahunanBaru,
         saldo_cuti_besar: saldoCutiBesarBaru,
         supervisor_id: spvBaru,
@@ -3942,6 +3964,13 @@
 
       if (error) {
         status.innerHTML = `<span style='color:red'>Gagal Update: ${error.message}</span>`;
+        return;
+      }
+      const { error: kompUpdateError } = await supabaseClient.rpc('admin_set_compensation_leave_balance', {
+        p_user_id: targetUserId, p_target_balance: saldoBaru, p_active_from: saldoKompAktifSejak
+      });
+      if (kompUpdateError) {
+        status.innerHTML = `<span style='color:red'>Data pegawai tersimpan, tetapi saldo CKOMP gagal diperbarui: ${kompUpdateError.message}</span>`;
         return;
       }
 
