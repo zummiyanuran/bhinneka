@@ -1668,7 +1668,7 @@
           }).join('') : '<div class="list-item" style="padding:14px;color:#64748b;">Belum ada riwayat presensi.</div>';
         } catch(error) {
           console.error('Gagal memuat riwayat presensi:',error);
-          target.innerHTML = '<div class="list-item">Riwayat presensi belum dapat dimuat. Silakan coba lagi.</div>';
+          target.innerHTML = '<div class="list-item" style="padding:14px;color:#64748b;">Belum ada riwayat presensi yang tercatat.</div>';
         }
         return;
       }
