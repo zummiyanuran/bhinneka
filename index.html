@@ -802,36 +802,56 @@
 
       <!-- TAB 8: PROFIL & FOTO -->
       <div id="tabProfil" class="hidden">
-        <input type="text" id="editFullName" placeholder="Nama Lengkap Kamu">
-        <input type="email" id="editEmail" placeholder="Email Pengguna" readonly style="background-color: #f1f5f9; cursor: not-allowed;">
-        <input type="tel" id="editPhoneNumber" placeholder="Nomor Telepon / WA">
-        
-        <div style="text-align:left; font-size:11px; margin:6px 0; background:#f8fafc; padding:8px; border-radius:6px;">
-          <div><b>Email:</b> <span id="profileEmailText">-</span></div>
-          <div><b>Posisi:</b> <span id="profileRoleText">-</span></div>
-          <div><b>Unit Kerja:</b> <span id="profileUnitText">-</span></div>
-          <div><b>Atasan Direct:</b> <span id="profileSupervisorText">-</span></div>
-          <div><b>Tanggal Bergabung:</b> <span id="profileTanggalBergabungText">-</span></div>
-          <div><b>Tanggal Berakhir:</b> <span id="profileTanggalBerakhirText">-</span></div>
-          <div><b>Saldo Cuti Tahunan (CT):</b> <span id="profileSaldoTahunanText">0 Hari</span></div>
-          <div><b>Saldo Cuti Kompensasi (CKOMP):</b> <span id="profileSaldoText">0 Hari</span></div>
-          <div><b>Aktif sejak:</b> <span id="profileSaldoKompAktif">Belum ditetapkan</span></div>
-          <div><b>Kedaluwarsa pada:</b> <span id="profileSaldoKompExpiry">Belum ditetapkan</span></div>
-          <div><b>Saldo Cuti Besar (CB):</b> <span id="profileSaldoBesarText">0 Hari</span></div>
+        <div style="text-align:left;display:flex;flex-direction:column;gap:14px;">
+          <section style="background:linear-gradient(135deg,#5b3b91,#8758b7);color:white;padding:18px;border-radius:14px;">
+            <div style="font-size:12px;opacity:.85;letter-spacing:.4px;">PROFIL PEGAWAI</div>
+            <div id="profileHeaderName" style="font-size:20px;font-weight:700;margin-top:5px;">Profil Saya</div>
+            <div id="profileHeaderPosition" style="font-size:13px;margin-top:4px;opacity:.9;">Posisi belum diisi</div>
+          </section>
+
+          <section style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;">
+            <h4 style="margin:0 0 12px;color:#31244b;">Informasi Kepegawaian</h4>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
+              <div style="background:#f8f7fb;padding:10px;border-radius:8px;"><div style="font-size:11px;color:#64748b;">Email</div><div id="profileEmailText" style="font-size:13px;font-weight:600;overflow-wrap:anywhere;">-</div></div>
+              <div style="background:#f8f7fb;padding:10px;border-radius:8px;"><div style="font-size:11px;color:#64748b;">Posisi</div><div id="profileRoleText" style="font-size:13px;font-weight:600;">-</div></div>
+              <div style="background:#f8f7fb;padding:10px;border-radius:8px;"><div style="font-size:11px;color:#64748b;">Unit Kerja</div><div id="profileUnitText" style="font-size:13px;font-weight:600;">-</div></div>
+              <div style="background:#f8f7fb;padding:10px;border-radius:8px;"><div style="font-size:11px;color:#64748b;">Atasan Langsung</div><div id="profileSupervisorText" style="font-size:13px;font-weight:600;">-</div></div>
+              <div style="background:#f8f7fb;padding:10px;border-radius:8px;"><div style="font-size:11px;color:#64748b;">Tanggal Bergabung</div><div id="profileTanggalBergabungText" style="font-size:13px;font-weight:600;">-</div></div>
+              <div style="background:#f8f7fb;padding:10px;border-radius:8px;"><div style="font-size:11px;color:#64748b;">Tanggal Berakhir</div><div id="profileTanggalBerakhirText" style="font-size:13px;font-weight:600;">-</div></div>
+            </div>
+          </section>
+
+          <section style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;">
+            <h4 style="margin:0 0 10px;color:#31244b;">Ringkasan Saldo Cuti</h4>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;">
+              <div style="background:#f3eefb;border:1px solid #e7dcf5;padding:12px;border-radius:10px;"><div style="font-size:11px;color:#604487;">Cuti Tahunan (CT)</div><div id="profileSaldoTahunanText" style="font-size:21px;font-weight:700;color:#3f2865;">0 Hari</div></div>
+              <div style="background:#eef6ff;border:1px solid #dbeafe;padding:12px;border-radius:10px;"><div style="font-size:11px;color:#315b87;">Cuti Kompensasi (CKOMP)</div><div id="profileSaldoText" style="font-size:21px;font-weight:700;color:#234d78;">0 Hari</div><div style="font-size:11px;color:#64748b;margin-top:5px;">Aktif sejak: <span id="profileSaldoKompAktif">Belum ditetapkan</span></div><div style="font-size:11px;color:#64748b;">Kedaluwarsa: <span id="profileSaldoKompExpiry">Belum ditetapkan</span></div></div>
+              <div style="background:#eff8f2;border:1px solid #d9efdf;padding:12px;border-radius:10px;"><div style="font-size:11px;color:#326344;">Cuti Besar (CB)</div><div id="profileSaldoBesarText" style="font-size:21px;font-weight:700;color:#245638;">0 Hari</div></div>
+            </div>
+            <div style="font-size:11px;color:#64748b;margin-top:9px;">Rincian transaksi saldo dapat dilihat pada menu Riwayat Saya → Riwayat Saldo Cuti.</div>
+          </section>
+
+          <section style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;">
+            <h4 style="margin:0 0 10px;color:#31244b;">Perbarui Informasi Pribadi</h4>
+            <label style="display:block;font-size:12px;font-weight:600;margin:8px 0 4px;">Nama Lengkap</label>
+            <input type="text" id="editFullName" placeholder="Nama Lengkap Kamu">
+            <label style="display:block;font-size:12px;font-weight:600;margin:8px 0 4px;">Email</label>
+            <input type="email" id="editEmail" placeholder="Email Pengguna" readonly style="background-color:#f1f5f9;cursor:not-allowed;">
+            <label style="display:block;font-size:12px;font-weight:600;margin:8px 0 4px;">Nomor Telepon / WhatsApp</label>
+            <input type="tel" id="editPhoneNumber" placeholder="Nomor Telepon / WA">
+            <label style="display:block;font-size:12px;font-weight:600;margin:8px 0 4px;">Foto Profil</label>
+            <input type="file" id="avatarFile" accept="image/*">
+            <button onclick="simpanProfil()" style="margin-top:10px;">Simpan Perubahan Profil</button>
+          </section>
+
+          <section style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;">
+            <h4 style="margin:0 0 10px;color:#31244b;">Keamanan Akun</h4>
+            <label style="display:block;font-size:12px;font-weight:600;margin:8px 0 4px;">Password Baru</label>
+            <input type="password" id="myNewPassword" placeholder="Password Baru (Min 6 Karakter)">
+            <button class="btn-warning" onclick="ubahPasswordMandiri()" style="margin-top:8px;">Perbarui Password</button>
+          </section>
+          <button class="btn-pulang" style="margin-top:2px;" onclick="logout()">Keluar / Logout</button>
         </div>
-
-        <label style="font-size:11px; display:block; text-align:left; margin-top:6px;">Pilih Foto Profil:</label>
-        <input type="file" id="avatarFile" accept="image/*">
-        <button onclick="simpanProfil()">Simpan Profil</button>
-
-        <hr style="margin: 12px 0; border:0; border-top:1px solid #e2e8f0;">
-
-        <!-- FORM UBAH PASSWORD MANDIRI -->
-        <h4 style="margin-bottom:6px;">Ubah Password Saya</h4>
-        <input type="password" id="myNewPassword" placeholder="Password Baru (Min 6 Karakter)">
-        <button class="btn-warning" onclick="ubahPasswordMandiri()">Perbarui Password</button>
-
-        <button class="btn-pulang" style="margin-top:15px;" onclick="logout()">Keluar / Logout</button>
       </div>
     </div>
 
@@ -1939,6 +1959,10 @@
         const saldoCutiBesar = Number(data.saldo_cuti_besar || 0);
 
         document.getElementById('userName').innerText = nama;
+        const profileHeaderName = document.getElementById('profileHeaderName');
+        const profileHeaderPosition = document.getElementById('profileHeaderPosition');
+        if (profileHeaderName) profileHeaderName.innerText = nama;
+        if (profileHeaderPosition) profileHeaderPosition.innerText = posisiText;
         document.getElementById('userRoleBadge').innerText = `Posisi: ${posisiText}`;
         document.getElementById('userUnitBadge').innerText = `Unit: ${unit}`;
 
