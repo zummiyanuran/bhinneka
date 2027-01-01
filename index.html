@@ -316,6 +316,22 @@
       .admin-kpi strong { font-size:22px; }
     }
 
+    .guide-launcher{display:inline-flex;align-items:center;gap:8px;margin:10px 0 14px;padding:10px 15px;border:1px solid #d8c5e7;border-radius:12px;background:#f7f1fb;color:#563477;font-weight:800;cursor:pointer}
+    .guide-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(25,16,34,.55);backdrop-filter:blur(4px)}
+    .guide-overlay[hidden]{display:none}
+    .guide-dialog{width:min(720px,100%);max-height:88vh;overflow:auto;border-radius:20px;background:#fff;box-shadow:0 24px 80px rgba(0,0,0,.25);padding:22px}
+    .guide-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:16px}
+    .guide-header h3{margin:0;color:#42285a;font-size:21px}
+    .guide-header p{margin:5px 0 0;color:#7c7086;font-size:12px}
+    .guide-close{width:36px;height:36px;flex:0 0 36px;border:0;border-radius:10px;background:#f2edf6;color:#563477;font-size:20px;cursor:pointer}
+    .guide-intro{padding:13px 15px;border-radius:12px;background:#f7f2fa;color:#5f4c70;font-size:13px;line-height:1.6;margin-bottom:14px}
+    .guide-step{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid #eee8f2}
+    .guide-step:last-child{border-bottom:0}
+    .guide-step-num{display:grid;place-items:center;flex:0 0 29px;height:29px;border-radius:9px;background:#eee4f6;color:#60358b;font-weight:900;font-size:12px}
+    .guide-step b{display:block;color:#3f2d50;font-size:13px;margin-bottom:4px}
+    .guide-step p{margin:0;color:#74697d;font-size:12px;line-height:1.6}
+    .guide-note{margin-top:14px;padding:12px 14px;border-left:3px solid #d59b38;background:#fff8e9;color:#77531e;font-size:12px;line-height:1.6}
+    @media(max-width:600px){.guide-dialog{padding:16px;border-radius:16px}.guide-header h3{font-size:18px}}
   </style>
 </head>
 <body>
@@ -388,6 +404,27 @@
 
         <button id="tabRekanBtn" onclick="switchTab('rekan')">Rekan</button>
         <button id="tabProfilBtn" onclick="switchTab('profil')">Profil</button>
+      </div>
+
+      <button type="button" class="guide-launcher" onclick="bukaPanduan()">📘 Panduan Penggunaan BHINNEKA</button>
+      <div id="guideOverlay" class="guide-overlay" hidden onclick="if(event.target===this)tutupPanduan()">
+        <section class="guide-dialog" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+          <div class="guide-header">
+            <div><h3 id="guideTitle">Panduan Penggunaan BHINNEKA</h3><p>Panduan singkat bagi pegawai untuk menggunakan fitur BHINNEKA.</p></div>
+            <button type="button" class="guide-close" onclick="tutupPanduan()" aria-label="Tutup panduan">×</button>
+          </div>
+          <div class="guide-intro">Gunakan menu navigasi untuk membuka layanan. Pastikan data profil, posisi, unit kerja, dan jadwal Anda sudah sesuai.</div>
+          <div class="guide-step"><span class="guide-step-num">1</span><div><b>Presensi masuk dan pulang</b><p>Buka menu Presensi. Periksa tanggal dan shift hari ini, lalu gunakan Clockin saat mulai bekerja dan Clockout saat selesai bekerja. Izinkan akses lokasi jika diminta.</p></div></div>
+          <div class="guide-step"><span class="guide-step-num">2</span><div><b>Rekap dan riwayat pribadi</b><p>Menu Rekap Saya menampilkan ringkasan presensi. Menu Riwayat Saya digunakan untuk melihat riwayat aktivitas dan pengajuan yang tersedia.</p></div></div>
+          <div class="guide-step"><span class="guide-step-num">3</span><div><b>Jadwal shift</b><p>Buka Jadwal Shift untuk memeriksa jadwal kerja yang telah ditetapkan. Pastikan tanggal yang dipilih sudah benar.</p></div></div>
+          <div class="guide-step"><span class="guide-step-num">4</span><div><b>Klaim presensi</b><p>Jika ada presensi yang terlewat atau perlu dikoreksi, buka Klaim Presensi. Isi tanggal dan keterangan secara jelas, lalu kirim pengajuan.</p></div></div>
+          <div class="guide-step"><span class="guide-step-num">5</span><div><b>Pengajuan cuti</b><p>Buka Cuti, pilih jenis cuti, tanggal mulai dan selesai, serta isi alasan. Periksa saldo sebelum mengajukan. Pilihan dengan saldo tidak mencukupi akan dinonaktifkan.</p></div></div>
+          <div class="guide-step"><span class="guide-step-num">6</span><div><b>Pengajuan lembur</b><p>Buka Lembur, isi tanggal, waktu, dan keterangan pekerjaan lembur. Periksa kembali rincian sebelum mengirim.</p></div></div>
+          <div class="guide-step"><span class="guide-step-num">7</span><div><b>Tukar shift</b><p>Buka Tukar Shift, pilih jadwal yang ingin ditukar dan rekan atau jadwal pengganti sesuai pilihan yang tersedia. Periksa kembali detail sebelum mengirim.</p></div></div>
+          <div class="guide-step"><span class="guide-step-num">8</span><div><b>Persetujuan dan rekan kerja</b><p>Menu Persetujuan menampilkan pengajuan yang menjadi kewenangan Anda. Menu Rekan menampilkan informasi rekan kerja dan bagan susunan per unit kerja.</p></div></div>
+          <div class="guide-step"><span class="guide-step-num">9</span><div><b>Profil</b><p>Buka Profil untuk memeriksa data diri, posisi, unit kerja, atasan, dan informasi saldo yang ditampilkan.</p></div></div>
+          <div class="guide-note">Tips: isi pengajuan dengan lengkap dan benar. Jika data profil atau jadwal tidak sesuai, hubungi atasan atau pengelola BHINNEKA.</div>
+        </section>
       </div>
 
       <!-- TAB 1: PRESENSI -->
@@ -1466,6 +1503,16 @@
         return '<article class="admin-record"><div class="admin-record-head"><div><div class="admin-record-name">'+esc(name)+'</div><div class="admin-record-meta">'+esc(p.job_position||'Posisi belum diisi')+' · '+esc(p.unit_kerja||'-')+'</div></div><span class="admin-status">'+esc(r.status||'-')+'</span></div><div class="admin-record-meta">'+esc(leave?'Jenis cuti: ':'Jenis lembur: ')+esc(r.shift_choice||r.type||'-')+'</div><div class="admin-record-meta">'+esc(r.date||'-')+(r.end_date?' s.d. '+esc(r.end_date):'')+(leave?' · '+esc(r.leave_days??'-')+' hari kerja':'')+'</div>'+(r.description?'<div class="admin-record-detail">'+esc(r.description)+'</div>':'')+actionButtons+'</article>';
       }).join('')||'<div class="admin-record">Tidak ada pengajuan untuk filter ini.</div>';
     }
+    function bukaPanduan() {
+      const overlay=document.getElementById('guideOverlay');
+      if(overlay)overlay.hidden=false;
+    }
+    function tutupPanduan() {
+      const overlay=document.getElementById('guideOverlay');
+      if(overlay)overlay.hidden=true;
+    }
+    document.addEventListener('keydown',event=>{if(event.key==='Escape')tutupPanduan();});
+
     function switchTab(tabName) {
       ['absen', 'rekapSaya', 'riwayatSaya', 'shift', 'ajukanAbsen', 'cuti', 'lembur', 'tukarShift', 'approve', 'admin', 'rekan', 'profil'].forEach(t => {
         const el = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
