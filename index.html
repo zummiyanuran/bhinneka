@@ -494,18 +494,6 @@
       <button type="button" id="saveResetBtn" onclick="simpanPasswordBaru()">Simpan Password Baru</button>
     </div>
 
-    <div id="forcePasswordSection" class="hidden" style="max-width:520px;margin:36px auto;padding:28px;background:#fff;border:1px solid #e7dff0;border-radius:18px;box-shadow:0 12px 35px rgba(54,28,75,.12);">
-      <div style="font-size:30px;margin-bottom:8px;">🔐</div>
-      <h2 style="margin:0 0 8px;color:#43245f;">Amankan Akun BHINNEKA</h2>
-      <p style="color:#6b6473;line-height:1.6;">Anda sedang menggunakan password awal dari administrator. Demi keamanan, buat password pribadi terlebih dahulu. Fitur BHINNEKA belum dapat digunakan sebelum password diperbarui.</p>
-      <label for="firstLoginNewPassword" style="display:block;margin:14px 0 6px;font-weight:600;">Password baru</label>
-      <input type="password" id="firstLoginNewPassword" autocomplete="new-password" placeholder="Minimal 8 karakter" style="width:100%;box-sizing:border-box;">
-      <label for="firstLoginConfirmPassword" style="display:block;margin:14px 0 6px;font-weight:600;">Konfirmasi password baru</label>
-      <input type="password" id="firstLoginConfirmPassword" autocomplete="new-password" placeholder="Ulangi password baru" style="width:100%;box-sizing:border-box;">
-      <button type="button" id="firstLoginSaveBtn" onclick="simpanPasswordAwal()" style="width:100%;margin-top:18px;background:#60358b;color:white;">Simpan Password dan Lanjutkan</button>
-      <p id="firstLoginPasswordStatus" role="status" style="margin:12px 0 0;color:#6b6473;"></p>
-    </div>
-
     <!-- DASHBOARD UTAMA -->
     <div id="mainDashboard" class="hidden">
       <img id="userAvatar" class="profile-img" src="https://ui-avatars.com/api/?name=User&background=60358b&color=fff" alt="Profile">
@@ -1377,13 +1365,6 @@
         if (!userProfile) {
           throw new Error('Sesi login aktif, tetapi profil pegawai tidak berhasil dimuat untuk akun ' + (user.email || user.id) + '.');
         }
-        if (user.app_metadata?.must_change_password === true) {
-          mainDashboard?.classList.add('hidden');
-          document.getElementById('forcePasswordSection')?.classList.remove('hidden');
-          document.getElementById('firstLoginPasswordStatus').textContent = 'Silakan buat password pribadi untuk membuka seluruh fitur BHINNEKA.';
-          return;
-        }
-        document.getElementById('forcePasswordSection')?.classList.add('hidden');
         await muatUserRequests();
         await muatRiwayat();
         await muatShiftHariIni();
@@ -1475,33 +1456,6 @@
         status.textContent = 'Password berhasil diperbarui. Silakan login menggunakan password baru.';
       } catch (error) {
         status.textContent = 'Gagal memperbarui password: ' + (error.message || 'Silakan coba lagi.');
-      } finally {
-        tombol.disabled = false;
-      }
-    }
-
-    async function simpanPasswordAwal() {
-      const password = document.getElementById('firstLoginNewPassword').value;
-      const konfirmasi = document.getElementById('firstLoginConfirmPassword').value;
-      const status = document.getElementById('firstLoginPasswordStatus');
-      const tombol = document.getElementById('firstLoginSaveBtn');
-      if (password.length < 8) { status.textContent = 'Password minimal 8 karakter.'; return; }
-      if (password === '123456') { status.textContent = 'Password baru tidak boleh sama dengan password awal.'; return; }
-      if (password !== konfirmasi) { status.textContent = 'Konfirmasi password tidak sama.'; return; }
-      tombol.disabled = true;
-      status.textContent = 'Menyimpan password baru dan mengamankan akun...';
-      try {
-        const { error: passwordError } = await supabaseClient.auth.updateUser({ password });
-        if (passwordError) throw passwordError;
-        const { error: completeError } = await supabaseClient.functions.invoke('complete-first-password-change');
-        if (completeError) throw completeError;
-        status.style.color = '#15803d';
-        status.textContent = 'Password berhasil diperbarui. Membuka BHINNEKA...';
-        location.reload();
-      } catch (error) {
-        console.error('Gagal menyelesaikan penggantian password awal:', error);
-        status.style.color = '#b91c1c';
-        status.textContent = 'Password belum dapat disimpan sepenuhnya: ' + (error?.message || 'Silakan coba lagi.');
       } finally {
         tombol.disabled = false;
       }
