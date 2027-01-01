@@ -1021,7 +1021,7 @@
           </select>
 
           <label style="font-size:11px;">Unit Kerja / Divisi:</label>
-          <input type="text" id="adminNewUnit" placeholder="Contoh: Divisi IT, Humas, Pemantauan, dll">
+          <select id="adminNewUnit"><option value="">-- Pilih Unit Kerja --</option><option value="Bidang Sumber Daya Manusia, Hukum dan Kerja Sama">Bidang Sumber Daya Manusia, Hukum dan Kerja Sama</option><option value="Bidang Umum">Bidang Umum</option><option value="Divisi Pemantauan">Divisi Pemantauan</option><option value="Divisi Pengembangan Sistem Pemulihan">Divisi Pengembangan Sistem Pemulihan</option><option value="Divisi Pendidikan">Divisi Pendidikan</option><option value="Divisi Reformasi Hukum dan Kebijakan">Divisi Reformasi Hukum dan Kebijakan</option><option value="Divisi Advokasi Internasional">Divisi Advokasi Internasional</option><option value="Gugus Kerja Perempuan Pekerja">Gugus Kerja Perempuan Pekerja</option><option value="Tim Kesekretariatan">Tim Kesekretariatan</option><option value="Gugus Kerja Perempuan dalam Kebhinekaan">Gugus Kerja Perempuan dalam Kebhinekaan</option><option value="Divisi Pusat Pengetahuan">Divisi Pusat Pengetahuan</option><option value="Bidang Keuangan">Bidang Keuangan</option></select>
 
           <label style="font-size:11px;">Pilih Atasan Direct (Approval Line):</label>
           <select id="adminNewSupervisor">
@@ -1089,6 +1089,8 @@
               <div style="background:#f8f7fb;padding:10px;border-radius:8px;"><div style="font-size:11px;color:#64748b;">Email</div><div id="profileEmailText" style="font-size:13px;font-weight:600;overflow-wrap:anywhere;">-</div></div>
               <div style="background:#f8f7fb;padding:10px;border-radius:8px;"><div style="font-size:11px;color:#64748b;">Posisi</div><div id="profileRoleText" style="font-size:13px;font-weight:600;">-</div></div>
               <div style="background:#f8f7fb;padding:10px;border-radius:8px;"><div style="font-size:11px;color:#64748b;">Unit Kerja</div><div id="profileUnitText" style="font-size:13px;font-weight:600;">-</div></div>
+              <div style="background:#f8f7fb;padding:10px;border-radius:8px;"><div style="font-size:11px;color:#64748b;">Agama</div><div id="profileReligionText" style="font-size:13px;font-weight:600;">-</div></div>
+              <div style="background:#f8f7fb;padding:10px;border-radius:8px;"><div style="font-size:11px;color:#64748b;">Jenis Kelamin</div><div id="profileGenderText" style="font-size:13px;font-weight:600;">-</div></div>
               <div style="background:#f8f7fb;padding:10px;border-radius:8px;"><div style="font-size:11px;color:#64748b;">Atasan Langsung</div><div id="profileSupervisorText" style="font-size:13px;font-weight:600;">-</div></div>
               <div style="background:#f8f7fb;padding:10px;border-radius:8px;"><div style="font-size:11px;color:#64748b;">Tanggal Bergabung</div><div id="profileTanggalBergabungText" style="font-size:13px;font-weight:600;">-</div></div>
               <div style="background:#f8f7fb;padding:10px;border-radius:8px;"><div style="font-size:11px;color:#64748b;">Tanggal Berakhir</div><div id="profileTanggalBerakhirText" style="font-size:13px;font-weight:600;">-</div></div>
@@ -1113,6 +1115,10 @@
             <input type="email" id="editEmail" placeholder="Email Pengguna" readonly style="background-color:#f1f5f9;cursor:not-allowed;">
             <label style="display:block;font-size:12px;font-weight:600;margin:8px 0 4px;">Nomor Telepon / WhatsApp</label>
             <input type="tel" id="editPhoneNumber" placeholder="Nomor Telepon / WA">
+            <label style="display:block;font-size:12px;font-weight:600;margin:8px 0 4px;">Agama</label>
+            <select id="editReligion"><option value="">-- Pilih Agama --</option><option>Islam</option><option>Kristen</option><option>Katolik</option><option>Hindu</option><option>Buddha</option><option>Konghucu</option><option>Kepercayaan terhadap Tuhan Yang Maha Esa</option><option>Lainnya</option></select>
+            <label style="display:block;font-size:12px;font-weight:600;margin:8px 0 4px;">Jenis Kelamin</label>
+            <select id="editGender"><option value="">-- Pilih Jenis Kelamin --</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option><option value="Lainnya">Lainnya</option></select>
             <label style="display:block;font-size:12px;font-weight:600;margin:8px 0 4px;">Foto Profil</label>
             <input type="file" id="avatarFile" accept="image/*">
             <button onclick="simpanProfil()" style="margin-top:10px;">Simpan Perubahan Profil</button>
@@ -2611,6 +2617,8 @@
         document.getElementById('profileEmailText').innerText = currentUser.email;
         document.getElementById('profileRoleText').innerText = posisiText;
         document.getElementById('profileUnitText').innerText = unit;
+        document.getElementById('profileReligionText').innerText = data.agama || 'Belum diisi';
+        document.getElementById('profileGenderText').innerText = data.jenis_kelamin || 'Belum diisi';
         document.getElementById('profileTanggalBergabungText').innerText = tampilkanTanggalKepegawaian(data.tanggal_bergabung);
         document.getElementById('profileTanggalBerakhirText').innerText = tampilkanTanggalKepegawaian(data.tanggal_berakhir);
         document.getElementById('profileSaldoText').innerText = `${saldoCutiKompensasi} Hari`;
@@ -2714,12 +2722,18 @@
         if (editEmailEl) editEmailEl.value = currentUser.email || '';
         const editPhoneEl = document.getElementById('editPhoneNumber');
         if (editPhoneEl) editPhoneEl.value = phone;
+        const editReligionEl = document.getElementById('editReligion');
+        if (editReligionEl) editReligionEl.value = data.agama || '';
+        const editGenderEl = document.getElementById('editGender');
+        if (editGenderEl) editGenderEl.value = data.jenis_kelamin || '';
       }
     }
 
     async function simpanProfil() {
       const fullName = document.getElementById('editFullName').value;
       const phoneNumber = document.getElementById('editPhoneNumber').value;
+      const agama = document.getElementById('editReligion').value;
+      const jenisKelamin = document.getElementById('editGender').value;
       const avatarFile = document.getElementById('avatarFile').files[0];
       const status = document.getElementById('status');
       status.innerText = "Menyimpan profil...";
@@ -2742,6 +2756,8 @@
         nama_lengkap: fullName,
         full_name: fullName,
         phone_number: phoneNumber,
+        agama: agama || null,
+        jenis_kelamin: jenisKelamin || null,
         avatar_url: avatarUrl
       });
 
@@ -3622,7 +3638,7 @@
           <label>Jenis Kelamin</label>
           <select id="jenisKelamin_${id}"><option value="">-- Belum diisi --</option><option value="Laki-laki" ${u.jenis_kelamin==='Laki-laki'?'selected':''}>Laki-laki</option><option value="Perempuan" ${u.jenis_kelamin==='Perempuan'?'selected':''}>Perempuan</option><option value="Lainnya" ${u.jenis_kelamin==='Lainnya'?'selected':''}>Lainnya</option></select>
           <label>Unit Kerja / Divisi</label>
-          <input type="text" id="unit_${id}" value="${esc(u.unit_kerja||'')}">
+          <select id="unit_${id}"><option value="">-- Pilih Unit Kerja --</option>${["Bidang Sumber Daya Manusia, Hukum dan Kerja Sama","Bidang Umum","Divisi Pemantauan","Divisi Pengembangan Sistem Pemulihan","Divisi Pendidikan","Divisi Reformasi Hukum dan Kebijakan","Divisi Advokasi Internasional","Gugus Kerja Perempuan Pekerja","Tim Kesekretariatan","Gugus Kerja Perempuan dalam Kebhinekaan","Divisi Pusat Pengetahuan","Bidang Keuangan"].map(v=>'<option value="'+v+'" '+(u.unit_kerja===v?'selected':'')+'>'+v+'</option>').join('')}</select>
           <label>Posisi (Job Position)</label>
           <select id="jobPosition_${id}">
             <option value="">-- Pilih Posisi --</option>
