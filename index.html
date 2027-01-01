@@ -321,6 +321,7 @@
       <div class="nav-tabs">
         <button id="tabAbsenBtn" class="active" onclick="switchTab('absen')">Presensi</button>
         <button id="tabRekapSayaBtn" onclick="switchTab('rekapSaya')">Rekap Saya</button>
+        <button id="tabRiwayatSayaBtn" onclick="switchTab('riwayatSaya')">Riwayat Saya</button>
         <button id="tabShiftBtn" onclick="switchTab('shift')">Jadwal Shift</button>
         <button id="tabAjukanAbsenBtn" onclick="switchTab('ajukanPresensi')">Klaim Presensi</button>
         <button id="tabCutiBtn" onclick="switchTab('cuti')">Cuti</button>
@@ -364,6 +365,20 @@
         <small>Indikator kesesuaian waktu bukan keputusan kelayakan atau pembayaran lembur.</small>
       </div>
       <!-- TAB 2: JADWAL SHIFT BULANAN -->
+      <div id="tabRiwayatSaya" class="hidden" style="text-align:left;">
+        <h3 style="margin:4px 0 6px;">Riwayat Aktivitas Saya</h3>
+        <p style="font-size:12px;color:#64748b;margin:0 0 12px;">Pilih jenis riwayat yang ingin dilihat. Riwayat akan ditampilkan di bagian ini saja.</p>
+        <label for="riwayatSayaJenis" style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;">Jenis riwayat</label>
+        <select id="riwayatSayaJenis" onchange="muatAktivitasSaya()" style="width:100%;margin-bottom:12px;">
+          <option value="cuti">Pengajuan Cuti</option>
+          <option value="lembur">Pengajuan Lembur</option>
+          <option value="claim_absen">Klaim Presensi</option>
+          <option value="shift">Tukar / Perubahan Shift</option>
+          <option value="saldo">Riwayat Saldo Cuti</option>
+        </select>
+        <div id="riwayatSayaContent" aria-live="polite"><small>Pilih jenis riwayat untuk melihat data.</small></div>
+      </div>
+
       <div id="tabShift" class="hidden">
         <h4 style="margin-bottom:6px;">Jadwal Shift & Presensi Bulanan</h4>
         
@@ -1359,7 +1374,7 @@
       }).join('')||'<div class="admin-record">Tidak ada pengajuan untuk filter ini.</div>';
     }
     function switchTab(tabName) {
-      ['absen', 'rekapSaya', 'shift', 'ajukanAbsen', 'cuti', 'lembur', 'tukarShift', 'approve', 'admin', 'rekan', 'profil'].forEach(t => {
+      ['absen', 'rekapSaya', 'riwayatSaya', 'shift', 'ajukanAbsen', 'cuti', 'lembur', 'tukarShift', 'approve', 'admin', 'rekan', 'profil'].forEach(t => {
         const el = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
         const btn = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1) + 'Btn');
         if (el) el.classList.add('hidden');
@@ -1382,6 +1397,7 @@
         }); 
       }
       if (tabName === 'rekapSaya') muatRekapSaya();
+      if (tabName === 'riwayatSaya') muatAktivitasSaya();
       if (tabName === 'rekan') muatRekan();
       if (tabName === 'shift') { segarkanDataShift(); }
       if (tabName === 'ajukanPresensi' || tabName === 'ajukanAbsen') muatRiwayatClaim();
@@ -1390,6 +1406,50 @@
       if (tabName === 'tukarShift') muatRiwayatShift();
       if (tabName === 'approve') muatDaftarPersetujuan();
       if (tabName === 'admin') { muatMenuSuperAdmin(); muatRekapPresensiSuperAdmin(); }
+    }
+
+    async function muatAktivitasSaya() {
+      const target = document.getElementById('riwayatSayaContent');
+      const jenisEl = document.getElementById('riwayatSayaJenis');
+      if (!target || !currentUser?.id) return;
+      const jenis = jenisEl?.value || 'cuti';
+      if (jenis === 'saldo') {
+        target.innerHTML = '<div id="riwayatSaldoCutiSaya"></div>';
+        await muatRiwayatSaldoTahunan(currentUser.id, 'riwayatSaldoCutiSaya', false);
+        return;
+      }
+      target.innerHTML = '<small>Memuat riwayat...</small>';
+      const esc = value => String(value ?? '-').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      try {
+        let query = supabaseClient.from('requests').select('*').eq('user_id', currentUser.id).order('created_at', {ascending:false}).limit(300);
+        query = jenis === 'cuti' ? query.in('type', ['cuti','izin']) : query.eq('type', jenis);
+        const {data,error} = await query;
+        if (error) throw error;
+        const rows = data || [];
+        if (!rows.length) {
+          const labels = {cuti:'pengajuan cuti',lembur:'pengajuan lembur',claim_absen:'klaim presensi',shift:'perubahan shift'};
+          target.innerHTML = '<div class="list-item" style="padding:14px;color:#64748b;">Belum ada '+labels[jenis]+' yang tercatat.</div>';
+          return;
+        }
+        const badge = status => status === 'Disetujui' ? 'badge-approved' : status === 'Ditolak' ? 'badge-rejected' : status === 'Dibatalkan' ? 'badge-cancelled' : 'badge-pending';
+        target.innerHTML = rows.map(item => {
+          const label = jenis === 'cuti' ? (item.shift_choice || 'Cuti') : jenis === 'lembur' ? 'Lembur' : jenis === 'claim_absen' ? 'Klaim Presensi' : 'Perubahan Shift';
+          const tanggal = [item.date || '', item.end_date ? 's.d. '+item.end_date : ''].filter(Boolean).join(' ');
+          const detail = jenis === 'lembur' || jenis === 'shift' ? (item.shift_choice || item.description || '-') : (item.description || '-');
+          return '<article class="list-item" style="padding:12px;margin-bottom:9px;">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><b style="color:#60358b;">'+esc(label)+'</b><span class="status-badge-info '+badge(item.status)+'">'+esc(item.status || 'Pending')+'</span></div>'
+            + '<div style="margin-top:6px;"><b>Tanggal:</b> '+esc(tanggal || '-')+'</div>'
+            + '<div><b>Detail:</b> '+esc(detail)+'</div>'
+            + (item.leave_days != null ? '<div><b>Jumlah hari:</b> '+esc(item.leave_days)+' hari kerja</div>' : '')
+            + '<small style="display:block;color:#64748b;margin-top:5px;">Diajukan: '+esc(item.created_at ? new Date(item.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB' : '-')+'</small>'
+            + (item.cancellation_reason ? '<small style="display:block;color:#64748b;">Alasan pembatalan: '+esc(item.cancellation_reason)+'</small>' : '')
+            + kontrolPembatalan(item)
+            + '</article>';
+        }).join('');
+      } catch (err) {
+        console.error('Gagal memuat aktivitas pegawai:', err);
+        target.innerHTML = '<div class="list-item" style="color:#b91c1c;">Riwayat belum dapat dimuat: '+esc(err.message || err)+'</div>';
+      }
     }
 
     const klaimDalamProses = new Set();
