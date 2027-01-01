@@ -370,6 +370,41 @@
     .tutorial-blocked{opacity:.58!important;filter:grayscale(.2);cursor:not-allowed!important}
     .tutorial-coach.assist-mode{border-color:#d9c5ec}
     @media(max-width:600px){.assist-launcher{right:14px;bottom:14px;width:42px;height:42px;min-width:42px;font-size:19px}}
+  
+    /* Perbaikan responsif panel chatbot dan tombol mengambang */
+    .bhai-panel{
+      top:16px;
+      bottom:16px;
+      height:auto;
+      max-height:none;
+      min-height:0;
+      box-sizing:border-box;
+    }
+    .bhai-head,.bhai-quick,.bhai-compose{flex:0 0 auto;min-height:0}
+    .bhai-messages{flex:1 1 auto;min-height:0;overscroll-behavior:contain}
+    .bhai-quick{max-height:clamp(112px,20vh,142px);overscroll-behavior:contain}
+    .bhai-compose input{width:0;box-sizing:border-box}
+    .assist-launcher{z-index:10030}
+    .bhai-panel{z-index:10040}
+    @media(max-width:600px){
+      .assist-launcher{right:14px;bottom:14px;width:44px;height:44px;min-width:44px}
+      .bhai-launcher{right:14px;bottom:68px;width:44px;height:44px;min-width:44px}
+      .bhai-panel{
+        top:max(10px,env(safe-area-inset-top));
+        right:10px;
+        bottom:max(10px,env(safe-area-inset-bottom));
+        left:10px;
+        width:auto;
+        height:auto;
+        max-height:none;
+        border-radius:16px;
+      }
+      .bhai-head{padding:12px 14px}
+      .bhai-messages{padding:10px}
+      .bhai-quick{max-height:clamp(104px,22vh,150px);padding:8px 10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+      .bhai-compose{padding:9px 10px max(9px,env(safe-area-inset-bottom))}
+    }
+
   </style>
 </head>
 <body>
