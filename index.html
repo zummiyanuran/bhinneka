@@ -128,6 +128,27 @@
     .time24-select { min-height:48px; cursor:pointer; }
     .time24-select:focus { outline:2px solid #8b5cf6; outline-offset:1px; }
 
+    .rekan-profile-card{padding:0!important;overflow:hidden;border:1px solid #e8deef;border-radius:14px;background:#fff}
+    .rekan-profile-trigger{display:flex;align-items:center;gap:12px;width:100%;padding:13px 15px;border:0;background:transparent;color:#38264a;text-align:left;cursor:pointer}
+    .rekan-profile-trigger:hover{background:#faf7fc}
+    .rekan-profile-avatar{width:46px;height:46px;flex:0 0 46px;border-radius:50%;object-fit:cover;background:#eee7f3}
+    .rekan-profile-heading{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+    .rekan-profile-heading b{font-size:14px;overflow-wrap:anywhere}
+    .rekan-profile-heading small{font-size:12px;color:#6b5c76}
+    .rekan-profile-chevron{font-size:22px;color:#60358b;transition:transform .2s}
+    .rekan-profile-trigger[aria-expanded="true"] .rekan-profile-chevron{transform:rotate(180deg)}
+    .rekan-profile-details{padding:0 15px 15px 73px}
+    .rekan-profile-details[hidden]{display:none}
+    .rekan-info-badges{display:flex;flex-wrap:wrap;gap:8px}
+    .rekan-info-badge{display:inline-flex;flex-direction:column;gap:3px;max-width:100%;padding:8px 11px;border:1px solid;border-radius:10px}
+    .rekan-info-badge small{font-size:9px;font-weight:800;letter-spacing:.06em;opacity:.75}
+    .rekan-info-badge b{font-size:12px;overflow-wrap:anywhere}
+    .rekan-info-purple{background:#f4edfb;border-color:#dfcbed;color:#60358b}
+    .rekan-info-blue{background:#edf5ff;border-color:#cfe2fb;color:#285b91}
+    .rekan-info-pink{background:#fff0f6;border-color:#f4d1e0;color:#9b416b}
+    .rekan-info-neutral{background:#f5f6f8;border-color:#e1e4e8;color:#475569}
+    .rekan-contact-details{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;color:#64748b;font-size:11px;overflow-wrap:anywhere}
+    @media(max-width:600px){.rekan-profile-details{padding-left:15px}.rekan-info-badge{flex:1 1 42%}}
     .employee-directory-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 16px}
     .employee-directory-summary>div{padding:13px 15px;border:1px solid #e8deef;border-radius:12px;background:#faf7fc}
     .employee-directory-summary strong{display:block;color:#60358b;font-size:22px}
@@ -4293,30 +4314,50 @@
 
     function renderRekanList(data) {
       const list = document.getElementById('rekanList');
-
       if (data && data.length > 0) {
-        list.innerHTML = data.map(r => {
+        list.innerHTML = data.map((r,index) => {
           const namaRekan = r.nama_lengkap || r.full_name || 'Pegawai';
-          const posisiRekan = String(r.job_position || '').trim() || 'Posisi belum diisi';
-          const unitRekan = r.unit_kerja || 'Umum';
-          const emailRekan = r.email || '-';
-          const phoneRekan = r.phone_number || '-';
+          const posisiRekan = String(r.job_position || r.posisi || '').trim() || 'Posisi belum diisi';
+          const tingkatanRekan = String(r.job_level || r.level_jabatan || '').trim() || 'Tingkatan belum diisi';
+          const unitRekan = String(r.unit_kerja || '').trim() || 'Unit belum diisi';
+          const emailRekan = String(r.email || '').trim() || '-';
+          const phoneRekan = String(r.phone_number || '').trim() || '-';
+          const employeeId = String(r.employee_id || '').trim() || '-';
           const avatarRekan = (r.avatar_url && r.avatar_url.trim() !== "")
             ? r.avatar_url
             : `https://ui-avatars.com/api/?name=${encodeURIComponent(namaRekan)}&background=60358b&color=fff`;
-
+          const detailId = 'rekan-detail-'+index;
+          const badge = (label,value,kind='purple') => `<span class="rekan-info-badge rekan-info-${kind}"><small>${label}</small><b>${esc(value)}</b></span>`;
           return `
-            <div class="list-item" style="display:flex; align-items:center; gap:10px;">
-              <img src="${avatarRekan}" style="width:40px; height:40px; border-radius:50%; object-fit:cover;">
-              <div style="min-width:0;">
-                <b>${namaRekan}</b> <small style="color:#60358b;">(${posisiRekan})</small><br>
-                <small style="color:#475569;">✉️ Email: ${emailRekan}</small><br>
-                <small style="color:#475569;">📞 WA/Telp: ${phoneRekan}</small><br>
-                <small style="color:#64748b;">🏢 Unit: ${unitRekan}</small>
+            <div class="list-item rekan-profile-card">
+              <button type="button" class="rekan-profile-trigger" aria-expanded="false" aria-controls="${detailId}" data-rekan-detail="${detailId}">
+                <img src="${esc(avatarRekan)}" alt="" class="rekan-profile-avatar">
+                <span class="rekan-profile-heading"><b>${esc(namaRekan)}</b><small>${esc(posisiRekan)}</small></span>
+                <span class="rekan-profile-chevron" aria-hidden="true">⌄</span>
+              </button>
+              <div class="rekan-profile-details" id="${detailId}" hidden>
+                <div class="rekan-info-badges">
+                  ${badge('POSISI',posisiRekan,'purple')}
+                  ${badge('TINGKATAN',tingkatanRekan,'blue')}
+                  ${badge('UNIT KERJA',unitRekan,'pink')}
+                  ${badge('EMPLOYEE ID',employeeId,'neutral')}
+                </div>
+                <div class="rekan-contact-details">
+                  <span>✉️ ${esc(emailRekan)}</span>
+                  <span>📞 ${esc(phoneRekan)}</span>
+                </div>
               </div>
             </div>
           `;
         }).join('');
+        list.querySelectorAll('[data-rekan-detail]').forEach(button => {
+          button.addEventListener('click', () => {
+            const panel = document.getElementById(button.dataset.rekanDetail);
+            const isOpen = button.getAttribute('aria-expanded') === 'true';
+            button.setAttribute('aria-expanded',String(!isOpen));
+            if(panel) panel.hidden = isOpen;
+          });
+        });
       } else {
         list.innerHTML = "<small style='color:#64748b;'>Tidak ada rekan yang cocok dengan pencarian.</small>";
       }
