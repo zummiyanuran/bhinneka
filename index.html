@@ -2763,9 +2763,9 @@
     }
     function downloadBulkEmployeeTemplate() {
       if(userProfile?.role!=='superadmin') return alert('Akses khusus Super Admin.');
-      const rows=[{'Employee ID':'EMP001','Full Name':'Nama Pegawai','Organization':'Unit Kerja','Job Position':'Staf Bidang/Divisi','Job Level':'Staf Operasional','Join Date':'2027-01-01','End Date':'','Email':'pegawai@komnasperempuan.go.id','Approval Line':'Nama Atasan','Saldo Cuti Tahunan':'','Saldo Cuti Kompensasi':'','Saldo Cuti Besar':''}];
+      const rows=[{'Employee ID':'EMP001','Full Name':'Nama Pegawai','Organization':'Unit Kerja','Job Position':'Staf Bidang/Divisi','Job Level':'Staf Operasional','Join Date':'2027-01-01','End Date':'','Email':'pegawai@komnasperempuan.go.id','Approval Line':'Nama Atasan','Saldo Cuti Tahunan':'','Saldo Cuti Kompensasi':'','Tanggal Aktif Saldo CKOMP':'2027-01-01','Saldo Cuti Besar':''}];
       const ws=XLSX.utils.json_to_sheet(rows); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Data Pegawai');
-      ws['!cols']=[16,28,30,30,26,16,16,36,28,20,22,18].map(wch=>({wch}));
+      ws['!cols']=[16,28,30,30,26,16,16,36,28,20,22,25,18].map(wch=>({wch}));
       XLSX.writeFile(wb,'Template_Import_Data_Kepegawaian.xlsx');
     }
     function downloadBulkShiftTemplate() {
@@ -3765,6 +3765,7 @@
           tanggal_berakhir:bulkDate(get(r,['enddate','tanggalberakhir'])),
           saldo_cuti_tahunan:get(r,['saldocutitahunan','saldotahunan','ct']),
           saldo_cuti_kompensasi:get(r,['saldocutikompensasi','saldokompensasi','ckomp']),
+          saldo_cuti_kompensasi_aktif_sejak:bulkDate(get(r,['tanggalaktifsaldockomp','tanggalaktifsaldocutikompensasi','ckompaktifsejak','kompensasiactivefrom'])),
           saldo_cuti_besar:get(r,['saldocutibesar','saldobesar','cb']),
           email:String(get(r,['email','addressemail'])||'').trim().toLowerCase(),
           approval_line:String(get(r,['approvalline','atasanlangsung','approval'])||'').trim(),
@@ -3776,6 +3777,7 @@
           if(x.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email)) errors.push('Baris '+x.row_number+': email tidak valid.');
           if(x.email&&seen.has(x.email)) errors.push('Email duplikat dalam file: '+x.email);
           seen.add(x.email);
+          if(x.saldo_cuti_kompensasi!==''&&x.saldo_cuti_kompensasi!==null&&x.saldo_cuti_kompensasi!==undefined&&Number(x.saldo_cuti_kompensasi)>0&&!x.saldo_cuti_kompensasi_aktif_sejak) errors.push('Baris '+x.row_number+': Tanggal Aktif Saldo CKOMP wajib diisi jika saldo CKOMP lebih dari 0.');
           ['saldo_cuti_tahunan','saldo_cuti_kompensasi','saldo_cuti_besar'].forEach(k=>{if(x[k]!==''&&x[k]!==null&&x[k]!==undefined&&(!Number.isInteger(Number(x[k]))||Number(x[k])<0)) errors.push('Baris '+x.row_number+': '+k+' harus berupa angka bulat minimal 0.');});
         });
         if(errors.length) {
@@ -3783,7 +3785,7 @@
           return;
         }
         const noApproval=bulkUserRows.filter(x=>!x.approval_line).length;
-        preview.innerHTML='<b>'+bulkUserRows.length+' data siap diproses.</b><br>Posisi, tingkatan, tanggal kerja, dan tiga jenis saldo cuti akan diproses. Email existing diperbarui tanpa mengubah password dan role akses. Approval Line dicocokkan berdasarkan nama.'+(noApproval?'<br><span style="color:#b45309">'+noApproval+' baris tanpa Approval Line akan mempertahankan atasan lama untuk akun existing.</span>':'');
+        preview.innerHTML='<b>'+bulkUserRows.length+' data siap diproses.</b><br>Posisi, tingkatan, tanggal kerja, saldo cuti, dan tanggal aktif saldo CKOMP akan diproses. Email existing diperbarui tanpa mengubah password dan role akses. Approval Line dicocokkan berdasarkan nama.'+(noApproval?'<br><span style="color:#b45309">'+noApproval+' baris tanpa Approval Line akan mempertahankan atasan lama untuk akun existing.</span>':'');
         btn.style.display='block';
       } catch(err) { preview.textContent='Gagal membaca file: '+(err.message||err); }
     }
