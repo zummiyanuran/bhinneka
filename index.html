@@ -660,6 +660,11 @@
         <p style="margin:-6px 0 16px;color:#6b5c76;font-size:13px;">Pusat seluruh proses impor, ekspor, dan administrasi massal. Periksa pratinjau sebelum memproses data.</p>
         <div class="employee-detail-section">
           <h4>Ekspor Data</h4>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:12px;background:#faf7fc;border:1px solid #e8deef;border-radius:10px;">
+            <label for="adminExportPeriod" style="font-size:13px;font-weight:700;color:#49345a;">Periode ekspor</label>
+            <input id="adminExportPeriod" type="month" style="width:auto;min-width:170px;margin:0;" value="2027-01">
+            <small style="color:#6b5c76;">Berlaku untuk Presensi, Lembur, dan Jadwal Shift. Data Cuti dan Buku Besar Cuti mencakup seluruh periode.</small>
+          </div>
           <div class="admin-actions">
             <button type="button" class="btn-excel" onclick="exportDataKepegawaian()">Ekspor Data Kepegawaian</button>
             <button type="button" class="btn-excel" onclick="exportToExcel()">Ekspor Presensi Excel</button>
@@ -2711,6 +2716,11 @@
     function adminEnsureSuperAdminExport() {
       if(userProfile?.role!=='superadmin') throw new Error('Akses khusus Super Admin.');
     }
+    function adminGetExportPeriod() {
+      const value=document.getElementById('adminExportPeriod')?.value || new Date().toISOString().slice(0,7);
+      if(!/^\\d{4}-\\d{2}$/.test(value)) throw new Error('Pilih periode ekspor terlebih dahulu.');
+      return value;
+    }
     async function exportCutiAdminExcel() {
       try {
         adminEnsureSuperAdminExport();
@@ -2732,11 +2742,12 @@
           adminEmployeeNameMap(),
           adminFetchAllRows('requests','id,user_id,type,shift_choice,description,date,end_date,status,created_at','date')
         ]);
-        const rows=requests.filter(r=>String(r.type||'').toLowerCase()==='shift').map(r=>{
+        const period=adminGetExportPeriod();
+        const rows=requests.filter(r=>String(r.type||'').toLowerCase()==='shift' && String(r.date||'').slice(0,7)===period).map(r=>{
           const p=map.get(r.user_id)||{};
           return {'Nama Pegawai':p.nama_lengkap||p.full_name||'-','Email':p.email||'','Employee ID':p.employee_id||'','Posisi':p.job_position||'','Unit Kerja':p.unit_kerja||'','Tanggal':r.date||'','Shift':r.shift_choice||'','Tanggal Selesai':r.end_date||r.date||'','Status':r.status||'','Keterangan':r.description||'','ID Jadwal':r.id};
         }).sort((a,b)=>String(a['Tanggal']).localeCompare(String(b['Tanggal']))||String(a['Nama Pegawai']).localeCompare(String(b['Nama Pegawai']),'id'));
-        adminExportWorkbook(rows,'Jadwal Shift','Jadwal_Shift_BHINNEKA');
+        adminExportWorkbook(rows,'Jadwal Shift','Jadwal_Shift_BHINNEKA_'+period);
       } catch(e){alert('Gagal ekspor jadwal shift: '+(e.message||e));}
     }
     async function exportBukuBesarCutiExcel() {
@@ -3313,7 +3324,7 @@
 
       const filterUser = document.getElementById('adminFilterMagang').value;
       const filterJobLevel = document.getElementById('adminFilterRole').value;
-      const filterBulanVal = document.getElementById('adminFilterBulan').value; 
+      const filterBulanVal = adminGetExportPeriod(); 
 
       let tahun, bulan;
       if (filterBulanVal) {
@@ -3514,7 +3525,7 @@
     async function exportLemburToExcel() {
       const filterUser = document.getElementById('adminFilterMagang').value;
       const filterJobLevel = document.getElementById('adminFilterRole').value;
-      const filterBulanVal = document.getElementById('adminFilterBulan').value;
+      const filterBulanVal = adminGetExportPeriod();
 
       let tahun, bulan;
       if (filterBulanVal) {
