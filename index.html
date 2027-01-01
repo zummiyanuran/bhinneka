@@ -1357,6 +1357,8 @@
       document.getElementById('mainDashboard').classList.toggle('admin-mode', superAdminMode === 'admin');
       document.querySelector('.nav-tabs').classList.toggle('hidden', superAdminMode === 'admin');
       document.getElementById('adminWorkspaceNav').classList.toggle('hidden', superAdminMode !== 'admin');
+      // Panduan pegawai tetap tersedia untuk superadmin saat sedang berada di Mode Saya.
+      document.getElementById('guideLauncher')?.classList.toggle('hidden', superAdminMode === 'admin');
       const personalIds=['tabAbsen','tabRekapSaya','tabShift','tabAjukanPresensi','tabCuti','tabLembur','tabTukarShift','tabApprove','tabRekan','tabProfil'];
       personalIds.forEach(id=>document.getElementById(id)?.classList.toggle('hidden',superAdminMode==='admin'));
       ['adminPageDashboard','adminPageOvertime','adminPageAttendance','adminPageLeave','adminPageEmployees','tabApprove'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
@@ -1541,7 +1543,7 @@
       if(tutorialTarget){tutorialTarget.classList.remove('tutorial-spotlight');tutorialTarget=null;}
     }
     function bukaPanduan(){
-      if(userProfile?.role==='superadmin'){document.getElementById('guideLauncher')?.classList.add('hidden');return;}
+      if(userProfile?.role==='superadmin'&&superAdminMode==='admin')return;
       tutorialIndex=0;
       document.body.classList.add('tutorial-active');
       document.getElementById('tutorialCoach').hidden=false;
@@ -2149,7 +2151,6 @@
         );
         data.saldo_cuti_kompensasi = validKompBatches.reduce((sum,b)=>sum+Number(b.remaining_days||0),0);
         userProfile = data;
-        if (data.role === 'superadmin') document.getElementById('guideLauncher')?.classList.add('hidden');
         const nama = data.nama_lengkap || data.full_name || currentUser.email;
         const role = data.role || 'staf_divisi';
         const roleText = formatRoleLabel(role);
