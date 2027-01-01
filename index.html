@@ -350,6 +350,22 @@
     @media(max-width:600px){.tutorial-coach{width:calc(100vw - 20px);max-height:38vh;padding:12px 14px;border-radius:14px}.tutorial-coach h3{font-size:15px;margin:7px 0 5px}.tutorial-coach p{font-size:11px;line-height:1.45}.tutorial-coach-actions button{padding:8px 10px;font-size:11px}.tutorial-progress{margin:10px 0}}
     .assist-launcher{position:fixed;right:22px;bottom:22px;z-index:9990;width:46px;height:46px;min-width:46px;padding:0;display:flex;align-items:center;justify-content:center;border:2px solid rgba(255,255,255,.9);border-radius:50%;background:linear-gradient(135deg,#60358b,#9852a4);color:#fff;font-size:21px;line-height:1;box-shadow:0 4px 14px rgba(70,35,100,.25);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
     .assist-launcher:hover{transform:translateY(-2px) scale(1.06);box-shadow:0 6px 18px rgba(70,35,100,.32)}
+    .bhai-panel{position:fixed;right:22px;bottom:80px;z-index:10020;width:min(390px,calc(100vw - 28px));height:min(590px,calc(100vh - 110px));display:flex;flex-direction:column;background:#fff;border:1px solid #e8deef;border-radius:18px;box-shadow:0 16px 48px rgba(35,20,48,.24);overflow:hidden;text-align:left}
+    .bhai-panel[hidden]{display:none!important}
+    .bhai-head{padding:15px 16px;background:linear-gradient(135deg,#60358b,#8250a0);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .bhai-head strong{font-size:15px}.bhai-head small{display:block;font-size:11px;opacity:.85;margin-top:3px}
+    .bhai-close{border:0!important;background:rgba(255,255,255,.16)!important;color:#fff!important;width:32px!important;height:32px!important;padding:0!important;border-radius:50%!important;font-size:20px!important}
+    .bhai-messages{flex:1;overflow-y:auto;padding:14px;background:#faf8fc;display:flex;flex-direction:column;gap:10px}
+    .bhai-msg{max-width:90%;padding:10px 12px;border-radius:13px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+    .bhai-msg.bot{align-self:flex-start;background:#fff;border:1px solid #eee6f3;color:#3f3150;border-top-left-radius:4px}
+    .bhai-msg.user{align-self:flex-end;background:#60358b;color:#fff;border-top-right-radius:4px}
+    .bhai-msg button{display:inline-block!important;width:auto!important;margin:8px 5px 0 0!important;padding:7px 10px!important;border-radius:9px!important;font-size:11px!important;background:#f1e9f7!important;color:#60358b!important;border:1px solid #e1d1ed!important}
+    .bhai-quick{padding:9px 12px 2px;background:#fff;display:flex;gap:6px;overflow-x:auto}
+    .bhai-quick button{white-space:nowrap;width:auto!important;padding:7px 9px!important;border-radius:20px!important;background:#f4eef8!important;color:#60358b!important;font-size:11px!important}
+    .bhai-compose{display:flex;gap:7px;padding:10px 12px 12px;border-top:1px solid #eee8f2;background:#fff}
+    .bhai-compose input{margin:0!important;min-width:0;flex:1;font-size:13px!important;padding:11px!important}
+    .bhai-compose button{width:44px!important;min-width:44px;padding:0!important;margin:0!important;border-radius:11px!important}
+    @media(max-width:600px){.bhai-panel{right:10px;bottom:64px;width:calc(100vw - 20px);height:min(68vh,560px);border-radius:16px}.bhai-messages{padding:11px}.bhai-head{padding:12px 14px}}
     .tutorial-blocked{opacity:.58!important;filter:grayscale(.2);cursor:not-allowed!important}
     .tutorial-coach.assist-mode{border-color:#d9c5ec}
     @media(max-width:600px){.assist-launcher{right:14px;bottom:14px;width:42px;height:42px;min-width:42px;font-size:19px}}
@@ -435,7 +451,18 @@
         <div class="tutorial-progress"><span id="tutorialProgressBar"></span></div>
         <div class="tutorial-coach-actions"><button type="button" class="tutorial-skip" onclick="tutupPanduan()">Akhiri tutorial</button><button type="button" id="tutorialNextBtn" onclick="lanjutTutorial()">Lanjut</button></div>
       </div>
-      <button type="button" id="assistLauncher" class="assist-launcher" onclick="bukaAssist()" aria-label="Buka bantuan pada fitur ini" title="Assist"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.6 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.4 2.1-2.4 3.7"></path><path d="M12 17h.01"></path></svg></button>
+      <button type="button" id="assistLauncher" class="assist-launcher" onclick="bukaBhai()" aria-label="Buka BHINNEKA Assistant" title="BHINNEKA Assistant"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.6 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.4 2.1-2.4 3.7"></path><path d="M12 17h.01"></path></svg></button>
+      <section id="bhaiPanel" class="bhai-panel" hidden role="dialog" aria-label="BHINNEKA AI Assistant">
+        <div class="bhai-head"><div><strong>BHINNEKA Assistant</strong><small>Asisten panduan penggunaan</small></div><button type="button" class="bhai-close" onclick="tutupBhai()" aria-label="Tutup">×</button></div>
+        <div id="bhaiMessages" class="bhai-messages" aria-live="polite"></div>
+        <div class="bhai-quick" id="bhaiQuick">
+          <button type="button" onclick="tanyaBhai('Bagaimana mengajukan cuti?')">Ajukan cuti</button>
+          <button type="button" onclick="tanyaBhai('Bagaimana mengajukan lembur?')">Ajukan lembur</button>
+          <button type="button" onclick="tanyaBhai('Bagaimana cara klaim presensi?')">Klaim presensi</button>
+          <button type="button" onclick="tanyaBhai('Bagaimana melihat jadwal shift?')">Jadwal shift</button>
+        </div>
+        <form class="bhai-compose" onsubmit="kirimPertanyaanBhai(event)"><input id="bhaiInput" type="text" autocomplete="off" placeholder="Tanyakan cara menggunakan BHINNEKA..." aria-label="Pertanyaan untuk BHINNEKA Assistant"><button type="submit" aria-label="Kirim pertanyaan">➤</button></form>
+      </section>
 
       <!-- TAB 1: PRESENSI -->
       <div id="tabAbsen">
@@ -1549,6 +1576,67 @@
       {target:'#tabProfilBtn',title:'Profil pegawai',text:'Klik menu Profil untuk memeriksa informasi kepegawaian dan kontak.',click:true},
       {target:'#profileHeaderName',title:'Selesai menjelajahi BHINNEKA',text:'Itu dia tur singkat BHINNEKA. Tutorial tidak mengirim atau mengubah pengajuan apa pun.'}
     ];
+    const bhinnekaKnowledge = [
+      {keys:['cuti','izin','libur','cuti tahunan','ct','cuti besar','cb','ckomp','kompensasi'],tab:'cuti',answer:'Untuk mengajukan cuti:\n1. Buka menu Cuti.\n2. Pilih jenis cuti yang sesuai.\n3. Isi tanggal mulai dan tanggal selesai.\n4. Isi alasan, lalu periksa kembali sebelum mengirim.\n\nPilihan cuti yang berwarna nonaktif tidak dapat diajukan. Untuk CT, CKOMP, dan CB, periksa saldo yang tersedia. Pengajuan akan mengikuti alur persetujuan atasan.'},
+      {keys:['saldo','sisa cuti','jatah cuti','cuti saya'],tab:'absen',answer:'Saldo CT, CKOMP, dan CB terlihat pada halaman Presensi di bagian ringkasan saldo. Rincian riwayat saldo dapat dilihat melalui menu Riwayat Saya, lalu pilih Riwayat Saldo Cuti. Jika saldo atau tanggal aktif CKOMP tampak tidak sesuai, hubungi Bidang SDM.'},
+      {keys:['lembur','overtime','upah lembur','kompensasi lembur'],tab:'lembur',answer:'Untuk mengajukan lembur:\n1. Buka menu Lembur.\n2. Pilih tanggal lembur.\n3. Isi waktu mulai dan selesai pada bagian yang sesuai dengan hari kerja atau hari libur.\n4. Pilih jenis kompensasi jika tersedia.\n5. Jelaskan pekerjaan yang dilakukan, lalu periksa dan kirim.\n\nPengajuan akan diteruskan kepada pihak yang berwenang untuk diperiksa.'},
+      {keys:['clockin','clock in','absen masuk','presensi masuk','presensi','clockout','clock out','absen pulang'],tab:'absen',answer:'Pada halaman Presensi, tekan Clockin saat mulai bekerja dan Clockout saat selesai bekerja. Izinkan akses lokasi jika diminta dan pastikan jadwal shift hari itu sudah benar. Tombol tersebut mencatat presensi aktual, bukan sekadar simulasi.'},
+      {keys:['klaim presensi','klaim absen','presensi terlewat','lupa absen','koreksi presensi','presensi susulan'],tab:'ajukanAbsen',answer:'Jika presensi terlewat atau perlu dikoreksi:\n1. Buka menu Klaim Presensi.\n2. Pilih tanggal dan jenis klaim, Clockin, Clockout, atau keduanya.\n3. Isi waktu yang benar jika diminta.\n4. Jelaskan alasan secara lengkap.\n5. Periksa lalu kirim klaim.\n\nKlaim perlu diperiksa dan disetujui sesuai alur yang berlaku.'},
+      {keys:['jadwal shift','lihat shift','shift saya','jadwal kerja'],tab:'shift',answer:'Buka menu Jadwal Shift, pilih bulan dan tahun yang ingin dilihat, lalu periksa daftar jadwal harian. Jika jadwal terlihat tidak sesuai, sampaikan kepada atasan atau Bidang SDM untuk pemeriksaan.'},
+      {keys:['tukar shift','ubah shift','perubahan shift','day off','tukar jadwal'],tab:'tukarShift',answer:'Untuk mengajukan perubahan shift:\n1. Buka menu Tukar Shift.\n2. Pilih tanggal jadwal yang ingin diubah.\n3. Pilih shift baru, termasuk Day Off jika sesuai ketentuan.\n4. Isi alasan perubahan.\n5. Periksa lalu kirim pengajuan.\n\nPerubahan baru berlaku setelah diproses sesuai alur persetujuan.'},
+      {keys:['riwayat','histori','history','pengajuan saya','status pengajuan'],tab:'riwayatSaya',answer:'Buka menu Riwayat Saya, lalu pilih jenis riwayat yang ingin dilihat, misalnya presensi harian, pengajuan cuti, lembur, klaim presensi, tukar shift, atau riwayat saldo cuti. Jika belum ada catatan untuk jenis tersebut, bagian riwayat dapat tampil kosong.'},
+      {keys:['rekap','rekap presensi','rekap kehadiran'],tab:'rekapSaya',answer:'Buka menu Rekap Presensi Saya. Pilih bulan yang ingin diperiksa, kemudian gunakan filter untuk menampilkan semua tanggal, tanggal yang perlu pemeriksaan, atau tanggal yang memiliki pengajuan lembur.'},
+      {keys:['rekan','teman kerja','pegawai lain','bagan','struktur organisasi','atasan siapa','dibawah siapa','unit kerja'],tab:'rekan',answer:'Buka menu Rekan untuk mencari pegawai berdasarkan nama, email, posisi, atau unit. Klik nama pegawai untuk melihat Employee ID, posisi, tingkatan, unit kerja, Approval Line, email, dan nomor telepon. Gunakan tombol bagan unit kerja untuk melihat susunan berdasarkan Approval Line.'},
+      {keys:['profil','data diri','email saya','nomor telepon','telepon','approval line','atasan langsung'],tab:'profil',answer:'Buka menu Profil untuk memeriksa informasi pribadi dan kepegawaian yang ditampilkan. Jika ada data yang keliru atau perlu diperbarui, hubungi Bidang SDM atau administrator BHINNEKA.'},
+      {keys:['persetujuan','approve','menyetujui','menolak pengajuan','pengajuan bawahan'],tab:'approve',answer:'Jika kamu memiliki kewenangan persetujuan, buka menu Persetujuan. Kelompokkan pengajuan berdasarkan jenis dan filter statusnya. Buka rincian pengajuan, periksa informasi serta lampirannya jika ada, kemudian pilih tindakan yang sesuai. Jangan menyetujui pengajuan sebelum datanya diperiksa.'},
+      {keys:['password','kata sandi','lupa password','login','masuk akun'],tab:null,answer:'Jika lupa password, gunakan tautan Lupa Password pada halaman login dan ikuti instruksi melalui email terdaftar. Jika tidak menerima email atau tetap tidak bisa masuk, hubungi administrator BHINNEKA.'},
+      {keys:['batal cuti','batalkan cuti','membatalkan cuti','batal lembur','batalkan lembur','hapus pengajuan'],tab:'riwayatSaya',answer:'Periksa pengajuan melalui menu Riwayat Saya. Jika tersedia tindakan pembatalan pada pengajuan tersebut, ikuti konfirmasi yang muncul. Jika tombol pembatalan tidak tersedia, hubungi atasan atau administrator untuk bantuan. Pembatalan mengikuti status dan ketentuan pengajuan.'},
+      {keys:['lampiran','upload file','unggah file','foto dokumen','pdf'],tab:null,answer:'Jika formulir pengajuan menampilkan kolom lampiran, pilih file yang diminta dan pastikan format serta ukuran file sesuai petunjuk pada halaman. Jika kolom lampiran tidak tersedia, berarti fitur tersebut belum disediakan pada formulir itu.'}
+    ];
+    function bukaBhai(){
+      if(userProfile?.role==='superadmin'&&superAdminMode==='admin')return;
+      const panel=document.getElementById('bhaiPanel');
+      panel.hidden=false;
+      if(!document.getElementById('bhaiMessages').children.length){
+        tambahPesanBhai('bot','Halo! Aku BHINNEKA Assistant. Aku bisa membantu menjelaskan cara menggunakan fitur BHINNEKA. Coba tanyakan tentang cuti, lembur, presensi, jadwal shift, riwayat, atau fitur lainnya.');
+      }
+      setTimeout(()=>document.getElementById('bhaiInput')?.focus(),80);
+    }
+    function tutupBhai(){document.getElementById('bhaiPanel').hidden=true;}
+    function tambahPesanBhai(who,message,actionTab){
+      const box=document.getElementById('bhaiMessages'); if(!box)return;
+      const bubble=document.createElement('div'); bubble.className='bhai-msg '+who; bubble.textContent=message;
+      if(actionTab){
+        const btn=document.createElement('button');btn.type='button';btn.textContent='Buka menu terkait';btn.onclick=()=>{tutupBhai();switchTab(actionTab);document.getElementById('mainDashboard')?.scrollIntoView({behavior:'smooth',block:'start'});};
+        bubble.appendChild(document.createElement('br'));bubble.appendChild(btn);
+      }
+      box.appendChild(bubble);box.scrollTop=box.scrollHeight;
+    }
+    function normalisasiPertanyaanBhai(value){
+      return String(value||'').toLocaleLowerCase('id-ID').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+    }
+    function jawabPertanyaanBhai(question){
+      const q=normalisasiPertanyaanBhai(question);
+      let best=null,bestScore=0;
+      bhinnekaKnowledge.forEach(item=>{
+        let score=0;
+        item.keys.forEach(key=>{
+          const k=normalisasiPertanyaanBhai(key);
+          if(q.includes(k)) score=Math.max(score,k.includes(' ')?k.split(' ').length+1:1);
+        });
+        if(score>bestScore){best=item;bestScore=score;}
+      });
+      if(best)return best;
+      return {tab:null,answer:'Maaf, aku belum menemukan panduan yang paling sesuai dengan pertanyaan itu. Coba gunakan kata kunci seperti “saldo cuti”, “ajukan cuti”, “lembur”, “klaim presensi”, “jadwal shift”, “tukar shift”, atau “riwayat”. Aku menjawab berdasarkan panduan penggunaan BHINNEKA yang sudah disiapkan, jadi untuk kasus khusus kamu bisa menghubungi atasan atau Bidang SDM.'};
+    }
+    function tanyaBhai(question){
+      const input=document.getElementById('bhaiInput');
+      const q=String(question||input?.value||'').trim();if(!q)return;
+      tambahPesanBhai('user',q);if(input)input.value='';
+      const result=jawabPertanyaanBhai(q);
+      setTimeout(()=>tambahPesanBhai('bot',result.answer,result.tab),180);
+    }
+    function kirimPertanyaanBhai(event){event.preventDefault();tanyaBhai();}
     const assistFlows = {
       absen:[
         {target:'#btnMasuk',title:'Clockin',text:'Jika kamu mulai bekerja, klik Clockin untuk mencatat waktu masuk. Pastikan lokasi diizinkan. Tindakan ini akan mencatat presensi sungguhan.'},
