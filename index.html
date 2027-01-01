@@ -935,8 +935,10 @@
         </div>
         <div class="employee-detail-section">
           <h4>Import Jadwal Shift</h4>
-          <p class="admin-record-meta">Format Excel: Email, Date/Tanggal, Shift. Satu baris untuk satu pegawai pada satu tanggal. Shift yang diimpor langsung berstatus Disetujui dan menggantikan jadwal pada tanggal yang sama.</p>
-          <div class="admin-actions" style="margin:8px 0;">
+          <p class="admin-record-meta">Format Excel: Nama Pegawai, Bulan (YYYY-MM), lalu kolom tanggal 1 sampai akhir bulan. Satu pegawai cukup satu baris. Isi sel dengan kode shift saja, misalnya FT, EM, WFH FT, WFH EM, KLO, DO, S1, PG, SG, MM, NS1, NS2, atau S2. Sel tanggal yang kosong tidak mengubah jadwal yang sudah ada.</p>
+          <div class="admin-actions" style="margin:8px 0;align-items:center;gap:8px;flex-wrap:wrap;">
+            <label for="adminBulkShiftMonth" style="font-size:12px;">Bulan template</label>
+            <input type="month" id="adminBulkShiftMonth" value="2027-01" style="max-width:180px;">
             <button type="button" class="btn-secondary" onclick="downloadBulkShiftTemplate()">Unduh Template Import Shift</button>
           </div>
           <input type="file" id="adminBulkShiftFile" accept=".xlsx,.xls">
@@ -950,7 +952,7 @@
 
         <div class="employee-detail-section">
           <h4>Update Saldo Cuti Massal</h4>
-          <p class="admin-record-meta">Unggah Excel untuk memperbarui saldo Cuti Tahunan, Cuti Kompensasi, dan Cuti Besar banyak pegawai sekaligus. Cocokkan berdasarkan email. Kolom saldo yang dikosongkan tidak akan diubah.</p>
+          <p class="admin-record-meta">Unggah Excel untuk memperbarui saldo Cuti Tahunan, Cuti Kompensasi, dan Cuti Besar banyak pegawai sekaligus. Pencocokan menggunakan Nama Pegawai yang harus unik. Kolom saldo yang dikosongkan tidak akan diubah.</p>
           <div class="admin-actions" style="margin:8px 0 12px;">
             <button type="button" class="btn-secondary" onclick="downloadBulkLeaveTemplate()">Unduh Template Excel</button>
           </div>
@@ -1027,7 +1029,7 @@
 
         <h4 style="margin:14px 0 6px;">Upload dan Update Data Pegawai Massal</h4>
         <div style="background:#f8fafc;padding:10px;border:1px solid #e2e8f0;border-radius:8px;text-align:left;margin-bottom:12px;">
-          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel dengan kolom Employee ID, Full Name, Organization, Posisi (Job Position), Tingkatan (Job Level), Join Date, End Date, Email, Approval Line, Saldo Cuti Tahunan, Saldo Cuti Kompensasi, dan Saldo Cuti Besar. Email baru dibuatkan akun dengan password awal <b>#merajut2027</b> dan wajib menggantinya sebelum dapat mengakses BHINNEKA; email existing akan memperbarui data pegawai tanpa mengubah password, role akses, atau ID akun. Kolom saldo yang dikosongkan pada akun existing tidak akan menimpa saldo saat ini.</small>
+          <small style="display:block;color:#475569;margin-bottom:6px;">Unggah Excel dengan kolom Employee ID, Full Name, Organization, Posisi (Job Position), Tingkatan (Job Level), Join Date, End Date, Email, Approval Line, Saldo Cuti Tahunan, Saldo Cuti Kompensasi, dan Saldo Cuti Besar. <b>Pencocokan akun existing menggunakan Full Name yang harus unik.</b> Email hanya wajib untuk membuat akun baru. Akun existing diperbarui tanpa mengubah password, role akses, atau ID akun. Akun baru menggunakan password awal <b>#merajutkp2027</b> dan wajib menggantinya sebelum mengakses BHINNEKA. Kolom saldo yang dikosongkan pada akun existing tidak akan menimpa saldo saat ini.</small>
           <button type="button" class="btn-secondary" onclick="downloadBulkEmployeeTemplate()" style="margin-bottom:8px;">Unduh Template Data Kepegawaian</button>
           <input type="file" id="adminBulkUserFile" accept=".xlsx,.xls" style="font-size:11px;">
           <button type="button" class="btn-purple" id="adminBulkPreviewBtn" onclick="previewBulkUsers()">Periksa File dan Tampilkan Ringkasan</button>
@@ -3398,10 +3400,37 @@
     }
     function downloadBulkShiftTemplate() {
       if(userProfile?.role!=='superadmin') return alert('Akses khusus Super Admin.');
-      const rows=[{'Email':'pegawai@komnasperempuan.go.id','Date/Tanggal':'2027-01-04','Shift':'FT (09.00 - 17.00)'},{'Email':'pegawai2@komnasperempuan.go.id','Date/Tanggal':'2027-01-04','Shift':'Day Off (00.00 - 00.00)'}];
-      const ws=XLSX.utils.json_to_sheet(rows); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Jadwal Shift');
-      ws['!cols']=[38,18,34].map(wch=>({wch}));
-      XLSX.writeFile(wb,'Template_Import_Jadwal_Shift.xlsx');
+      const monthInput=document.getElementById('adminBulkShiftMonth');
+      const period=monthInput?.value || new Date().toISOString().slice(0,7);
+      const parts=period.split('-').map(Number);
+      if(parts.length!==2 || !parts[0] || parts[1]<1 || parts[1]>12) return alert('Pilih bulan template yang valid.');
+      const totalDays=new Date(parts[0],parts[1],0).getDate();
+      const header={'Nama Pegawai':'Nama sesuai profil BHINNEKA','Bulan (YYYY-MM)':period};
+      for(let day=1;day<=totalDays;day++) header[String(day)]='';
+      const ws=XLSX.utils.json_to_sheet([header]);
+      const wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb,ws,'Jadwal Shift');
+      ws['!cols']=[{wch:36},{wch:16},...Array.from({length:totalDays},()=>({wch:12}))];
+      const codeRows=[
+        ['Kode Shift','Makna'],
+        ['FT','Full Time'],
+        ['EM','Early Morning'],
+        ['WFH FT','Work From Home Full Time'],
+        ['WFH EM','Work From Home Early Morning'],
+        ['KLO','Kegiatan Luar Kantor'],
+        ['S1','Shift 1'],
+        ['PG','Pagi'],
+        ['SG','Sore'],
+        ['MM','Malam'],
+        ['NS1','Night Shift 1'],
+        ['NS2','Night Shift 2'],
+        ['S2','Shift 2'],
+        ['DO','Day Off']
+      ];
+      const codeSheet=XLSX.utils.aoa_to_sheet(codeRows);
+      codeSheet['!cols']=[{wch:18},{wch:36}];
+      XLSX.utils.book_append_sheet(wb,codeSheet,'Daftar Kode Shift');
+      XLSX.writeFile(wb,'Template_Import_Jadwal_Shift_'+period+'.xlsx');
     }
 
     async function exportDataKepegawaian() {
@@ -4354,6 +4383,9 @@
     function bulkNormalizeHeader(value) {
       return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
     }
+    function bulkNormalizeName(value) {
+      return String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
     function bulkCell(row, aliases) {
       const key = Object.keys(row).find(k => aliases.includes(bulkNormalizeHeader(k)));
       return key ? row[key] : '';
@@ -4379,13 +4411,15 @@
       if(userProfile?.role!=='superadmin') return preview.textContent='Akses khusus Super Admin.';
       if(!input.files?.[0]) return preview.textContent='Pilih file Excel terlebih dahulu.';
       try {
+        if(!window.adminEmployeesCache?.length) await muatMenuSuperAdmin();
+        const profiles=window.adminEmployeesCache||[];
         const wb=XLSX.read(await input.files[0].arrayBuffer(),{type:'array',cellDates:true});
         const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:true});
         if(!rows.length) throw new Error('File tidak memiliki baris data.');
         const get=(r,aliases)=>{const k=Object.keys(r).find(x=>aliases.includes(bulkNormalizeHeader(x)));return k?r[k]:'';};
         bulkUserRows=rows.map((r,i)=>({
           employee_id:String(get(r,['employeeid'])||'').trim(),
-          full_name:String(get(r,['fullname','namalengkap'])||'').trim(),
+          full_name:String(get(r,['fullname','namalengkap','nama','namapegawai','name'])||'').trim(),
           unit_kerja:String(get(r,['organization','unitkerja','unitkerjadivisi'])||'').trim(),
           job_position:String(get(r,['jobposition','posisi','jabatan'])||'').trim(),
           job_level:String(get(r,['joblevel','tingkatan','leveljabatan'])||'').trim(),
@@ -4395,25 +4429,38 @@
           saldo_cuti_kompensasi:get(r,['saldocutikompensasi','saldokompensasi','ckomp']),
           saldo_cuti_kompensasi_aktif_sejak:bulkDate(get(r,['tanggalaktifsaldockomp','tanggalaktifsaldocutikompensasi','ckompaktifsejak','kompensasiactivefrom'])),
           saldo_cuti_besar:get(r,['saldocutibesar','saldobesar','cb']),
-          email:String(get(r,['email','addressemail'])||'').trim().toLowerCase(),
+          email:String(get(r,['email','addressemail','alamatemail'])||'').trim().toLowerCase(),
           approval_line:String(get(r,['approvalline','atasanlangsung','approval'])||'').trim(),
           row_number:i+2
         })).filter(x=>x.full_name||x.email);
-        const errors=[],seen=new Set();
+        const errors=[],seenNames=new Set(),seenEmails=new Set();
         bulkUserRows.forEach(x=>{
-          if(!x.full_name||!x.email||!x.unit_kerja||!x.job_position) errors.push('Baris '+x.row_number+': Full Name, Organization, Job Position, dan Email wajib diisi.');
+          const nameKey=bulkNormalizeName(x.full_name);
+          if(!x.full_name||!x.unit_kerja||!x.job_position) errors.push('Baris '+x.row_number+': Full Name, Organization, dan Job Position wajib diisi.');
+          if(nameKey&&seenNames.has(nameKey)) errors.push('Baris '+x.row_number+': Nama Pegawai duplikat dalam file ('+x.full_name+').');
+          if(nameKey) seenNames.add(nameKey);
+          const matches=profiles.filter(p=>bulkNormalizeName(p.nama_lengkap||p.full_name)===nameKey);
+          if(matches.length>1) errors.push('Baris '+x.row_number+': nama "'+x.full_name+'" cocok dengan lebih dari satu akun. Gunakan nama unik.');
+          if(!matches.length&&!x.email) errors.push('Baris '+x.row_number+': email wajib diisi untuk membuat akun baru karena nama belum terdaftar.');
           if(x.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email)) errors.push('Baris '+x.row_number+': email tidak valid.');
-          if(x.email&&seen.has(x.email)) errors.push('Email duplikat dalam file: '+x.email);
-          seen.add(x.email);
+          if(x.email&&seenEmails.has(x.email)) errors.push('Baris '+x.row_number+': email duplikat dalam file ('+x.email+').');
+          if(x.email) seenEmails.add(x.email);
+          if(x.email){
+            const emailOwner=profiles.find(p=>String(p.email||'').trim().toLowerCase()===x.email);
+            if(emailOwner&&matches.length===0) errors.push('Baris '+x.row_number+': email sudah terdaftar, tetapi Nama Pegawai tidak cocok. Perbaiki nama agar sama persis dengan profil yang akan diperbarui.');
+            if(emailOwner&&matches.length===1&&emailOwner.id!==matches[0].id) errors.push('Baris '+x.row_number+': email tersebut milik akun lain. Pencocokan pembaruan tetap menggunakan nama.');
+          }
           if(x.saldo_cuti_kompensasi!==''&&x.saldo_cuti_kompensasi!==null&&x.saldo_cuti_kompensasi!==undefined&&Number(x.saldo_cuti_kompensasi)>0&&!x.saldo_cuti_kompensasi_aktif_sejak) errors.push('Baris '+x.row_number+': Tanggal Aktif Saldo CKOMP wajib diisi jika saldo CKOMP lebih dari 0.');
           ['saldo_cuti_tahunan','saldo_cuti_kompensasi','saldo_cuti_besar'].forEach(k=>{if(x[k]!==''&&x[k]!==null&&x[k]!==undefined&&(!Number.isInteger(Number(x[k]))||Number(x[k])<0)) errors.push('Baris '+x.row_number+': '+k+' harus berupa angka bulat minimal 0.');});
         });
         if(errors.length) {
-          preview.textContent=errors.slice(0,15).join('\n')+(errors.length>15?'\nDan '+(errors.length-15)+' kesalahan lain.':'');
+          preview.textContent=errors.slice(0,20).join('\n')+(errors.length>20?'\nDan '+(errors.length-20)+' kesalahan lain.':'');
           return;
         }
+        const existingCount=bulkUserRows.filter(x=>profiles.some(p=>bulkNormalizeName(p.nama_lengkap||p.full_name)===bulkNormalizeName(x.full_name))).length;
+        const newCount=bulkUserRows.length-existingCount;
         const noApproval=bulkUserRows.filter(x=>!x.approval_line).length;
-        preview.innerHTML='<b>'+bulkUserRows.length+' data siap diproses.</b><br>Posisi, tingkatan, tanggal kerja, saldo cuti, dan tanggal aktif saldo CKOMP akan diproses. Email existing diperbarui tanpa mengubah password dan role akses. Approval Line dicocokkan berdasarkan nama.'+(noApproval?'<br><span style="color:#b45309">'+noApproval+' baris tanpa Approval Line akan mempertahankan atasan lama untuk akun existing.</span>':'');
+        preview.innerHTML='<b>'+bulkUserRows.length+' data siap diproses.</b><br>Data existing dicocokkan berdasarkan Nama Pegawai ('+existingCount+' pembaruan). Email hanya wajib untuk akun baru ('+newCount+' akun baru). Akun existing tidak diubah password atau role aksesnya.'+(noApproval?'<br><span style="color:#b45309">'+noApproval+' baris tanpa Approval Line akan mempertahankan atasan lama.</span>':'');
         btn.style.display='block';
       } catch(err) { preview.textContent='Gagal membaca file: '+(err.message||err); }
     }
@@ -4453,28 +4500,74 @@
         const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:true});
         if(!rows.length) throw new Error('File tidak memiliki baris data.');
         const get=(row,aliases)=>{const key=Object.keys(row).find(k=>aliases.includes(bulkNormalizeHeader(k)));return key?row[key]:'';};
-        const errors=[],seen=new Set();
-        bulkShiftImportRows=rows.map((row,index)=>{
-          const email=String(get(row,['email','addressemail'])||'').trim().toLowerCase(), date=bulkDate(get(row,['date','tanggal','tanggalshift'])), rawShift=String(get(row,['shift','jadwalshift','shiftchoice'])||'').trim();
-          const profile=profiles.find(p=>String(p.email||'').trim().toLowerCase()===email);
-          const shift=ADMIN_SHIFT_OPTIONS.find(x=>x.toLowerCase()===rawShift.toLowerCase())||'', key=email+'|'+date;
-          if(!email||!date||!rawShift) errors.push('Baris '+(index+2)+': Email, Tanggal, dan Shift wajib diisi.');
-          if(!profile) errors.push('Baris '+(index+2)+': email tidak ditemukan ('+email+').');
-          if(rawShift&&!shift) errors.push('Baris '+(index+2)+': opsi shift tidak dikenal ('+rawShift+').');
-          if(seen.has(key)) errors.push('Baris '+(index+2)+': email dan tanggal duplikat ('+email+', '+date+').');
-          seen.add(key);
-          return {user_id:profile?.id||null,email,date,shift_choice:shift,row_number:index+2};
-        }).filter(x=>x.email||x.date||x.shift_choice);
-        if(errors.length){preview.textContent=errors.slice(0,20).join('\n')+(errors.length>20?'\nDan '+(errors.length-20)+' kesalahan lainnya.':'');bulkShiftImportRows=[];return;}
-        preview.innerHTML='<b>'+bulkShiftImportRows.length+' jadwal shift siap diimpor.</b><br>Semua baris disimpan sebagai shift Disetujui. Jadwal pada pegawai dan tanggal yang sama akan diperbarui.';
+        const codes={
+          'FT':'FT (09.00 - 17.00)',
+          'EM':'EM (08.00 - 16.00)',
+          'WFH FT':'WFH FT (09.00 - 17.00)',
+          'WFH EM':'WFH EM (08.00 - 16.00)',
+          'KLO':'Kegiatan Luar Kantor (09.00 - 17.00)',
+          'S1':'S1 (07.00 - 15.00)',
+          'PG':'PG (07.00 - 15.00)',
+          'SG':'SG (15.00 - 23.00)',
+          'MM':'MM (23.00 - 07.00)',
+          'NS1':'NS1 (10.00 - 18.00)',
+          'NS2':'NS2 (14.00 - 22.00)',
+          'S2':'S2 (09.00 - 17.00)',
+          'DO':'Day Off (00.00 - 00.00)'
+        };
+        const errors=[],seenNames=new Set();
+        bulkShiftImportRows=[];
+        rows.forEach((row,index)=>{
+          const name=String(get(row,['namapegawai','nama','namalengkap','fullname','name'])||'').trim();
+          const month=String(get(row,['bulanyyyymm','bulan','month','periode'])||'').trim();
+          if(!name && !month && Object.values(row).every(v=>v===''||v===null)) return;
+          if(!name){errors.push('Baris '+(index+2)+': Nama Pegawai wajib diisi.');return;}
+          if(!/^\d{4}-\d{2}$/.test(month)){errors.push('Baris '+(index+2)+': Bulan wajib berformat YYYY-MM.');return;}
+          const [year,monthNum]=month.split('-').map(Number);
+          if(monthNum<1||monthNum>12){errors.push('Baris '+(index+2)+': Bulan tidak valid ('+month+').');return;}
+          const daysInMonth=new Date(year,monthNum,0).getDate();
+          const nameKey=bulkNormalizeName(name);
+          if(seenNames.has(nameKey)) errors.push('Baris '+(index+2)+': Nama Pegawai muncul lebih dari satu kali dalam bulan '+month+'. Gabungkan jadwalnya menjadi satu baris.');
+          seenNames.add(nameKey);
+          const matches=profiles.filter(p=>bulkNormalizeName(p.nama_lengkap||p.full_name)===nameKey);
+          if(matches.length===0){errors.push('Baris '+(index+2)+': nama pegawai tidak ditemukan ('+name+').');return;}
+          if(matches.length>1){errors.push('Baris '+(index+2)+': nama "'+name+'" tidak unik, ditemukan '+matches.length+' akun.');return;}
+          let daysAdded=0;
+          for(let day=1;day<=31;day++){
+            const raw=row[String(day)] ?? row[String(day).padStart(2,'0')] ?? row['Tanggal '+day] ?? row['Tgl '+day] ?? '';
+            const value=String(raw??'').trim();
+            if(!value) continue;
+            if(day>daysInMonth){errors.push('Baris '+(index+2)+': tanggal '+day+' tidak berlaku pada '+month+'.');continue;}
+            const code=Object.keys(codes).find(k=>k.toLowerCase()===value.toLowerCase());
+            if(!code){errors.push('Baris '+(index+2)+', tanggal '+day+': kode shift tidak dikenal ('+value+'). Gunakan FT, EM, WFH FT, WFH EM, KLO, S1, PG, SG, MM, NS1, NS2, S2, atau DO.');continue;}
+            const date=month+'-'+String(day).padStart(2,'0');
+            bulkShiftImportRows.push({
+              user_id:matches[0].id,name,date,shift_choice:codes[code],row_number:index+2,shift_code:code
+            });
+            daysAdded++;
+          }
+          if(!daysAdded) errors.push('Baris '+(index+2)+': tidak ada kode shift yang diisi pada kolom tanggal.');
+        });
+        const seenDates=new Set();
+        bulkShiftImportRows.forEach(item=>{
+          const key=item.user_id+'|'+item.date;
+          if(seenDates.has(key)) errors.push('Baris '+item.row_number+': jadwal duplikat untuk '+item.name+' pada '+item.date+'.');
+          seenDates.add(key);
+        });
+        if(errors.length){
+          preview.textContent=errors.slice(0,30).join('\n')+(errors.length>30?'\nDan '+(errors.length-30)+' kesalahan lainnya.':'');
+          bulkShiftImportRows=[];
+          return;
+        }
+        preview.innerHTML='<b>'+bulkShiftImportRows.length+' tanggal shift siap diimpor untuk '+new Set(bulkShiftImportRows.map(x=>x.user_id)).size+' pegawai.</b><br>Format satu pegawai per baris. Semua kode shift ('+Object.keys(codes).join(', ')+') diterjemahkan ke nilai yang dikenali BHINNEKA. Sel kosong tidak mengubah jadwal.';
         processBtn.style.display='inline-block';
-      } catch(err){preview.textContent='Gagal membaca file: '+(err.message||err);}
+      }catch(err){preview.textContent='Gagal membaca file: '+(err.message||err);bulkShiftImportRows=[];}
     }
     async function importBulkShiftRows() {
       const btn=document.getElementById('adminBulkShiftImportBtn'), result=document.getElementById('adminBulkShiftResult');
       if(userProfile?.role!=='superadmin') return alert('Akses khusus Super Admin.');
       if(!bulkShiftImportRows.length) return alert('Periksa file shift terlebih dahulu.');
-      if(!confirm('Impor '+bulkShiftImportRows.length+' jadwal shift? Jadwal pada pegawai dan tanggal yang sama akan diperbarui.')) return;
+      if(!confirm('Impor '+bulkShiftImportRows.length+' tanggal jadwal shift untuk '+new Set(bulkShiftImportRows.map(x=>x.user_id)).size+' pegawai? Jadwal pada pegawai dan tanggal yang sama akan diperbarui.')) return;
       btn.disabled=true; result.textContent='Memproses jadwal shift...';
       let created=0,updated=0,failed=[];
       try {
@@ -4485,7 +4578,7 @@
             const payload={user_id:row.user_id,type:'shift',shift_choice:row.shift_choice,date:row.date,end_date:row.date,status:'Disetujui',description:'Diimpor oleh Super Admin melalui Pusat Data & Administrasi.'};
             if(existing?.id){const {error}=await supabaseClient.from('requests').update(payload).eq('id',existing.id);if(error)throw error;updated++;}
             else{const {error}=await supabaseClient.from('requests').insert([payload]);if(error)throw error;created++;}
-          }catch(err){failed.push('Baris '+row.row_number+' ('+row.email+'): '+(err.message||err));}
+          }catch(err){failed.push('Baris '+row.row_number+' ('+row.name+', '+row.date+'): '+(err.message||err));}
         }
         result.textContent='Import selesai. Jadwal baru: '+created+'. Jadwal diperbarui: '+updated+'. Gagal: '+failed.length+'.'+(failed.length?'\n'+failed.join('\n'):'');
         await refreshAdminAttendanceAndShift();
@@ -4498,14 +4591,14 @@
       if (userProfile?.role !== 'superadmin') return alert('Akses khusus Super Admin.');
       if (!window.XLSX) return alert('Pustaka Excel belum tersedia.');
       const rows = [{
-        'Email': 'pegawai@komnasperempuan.go.id',
+        'Nama Pegawai': 'Nama Pegawai',
         'Cuti Tahunan': 12,
         'Cuti Kompensasi': 1,
         'CKOMP Aktif Sejak': '2027-01-01',
         'Cuti Besar': 0
       }];
       const ws = XLSX.utils.json_to_sheet(rows);
-      ws['!cols'] = [{wch:36},{wch:18},{wch:20},{wch:22},{wch:16}];
+      ws['!cols'] = [{wch:34},{wch:18},{wch:20},{wch:22},{wch:16}];
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Update Saldo Cuti');
       XLSX.writeFile(wb, 'Template_Update_Saldo_Cuti_BHINNEKA.xlsx');
@@ -4547,8 +4640,10 @@
         };
         const errors = [], seen = new Set();
         bulkLeaveUpdateRows = rows.map((row,index) => {
-          const email = String(get(row,['email','addressemail','alamatemail']) || '').trim().toLowerCase();
-          const profile = profiles.find(p => String(p.email || '').trim().toLowerCase() === email);
+          const name = String(get(row,['namapegawai','nama','namalengkap','fullname','name']) || '').trim();
+          const nameKey = bulkNormalizeName(name);
+          const matches = profiles.filter(p => bulkNormalizeName(p.nama_lengkap || p.full_name) === nameKey);
+          const profile = matches.length === 1 ? matches[0] : null;
           const fields = [
             ['saldo_cuti_tahunan', get(row,['cutitahunan','saldocutitahunan','ct']), 'Cuti Tahunan'],
             ['saldo_cuti_kompensasi', get(row,['cutikompensasi','saldocutikompensasi','ckomp']), 'Cuti Kompensasi'],
@@ -4569,6 +4664,11 @@
           const nextKompBalance = Object.prototype.hasOwnProperty.call(values,'saldo_cuti_kompensasi')
             ? values.saldo_cuti_kompensasi
             : Number(profile?.saldo_cuti_kompensasi || 0);
+          if (!name) errors.push('Baris '+(index+2)+': Nama Pegawai wajib diisi.');
+          if (matches.length === 0 && name) errors.push('Baris '+(index+2)+': nama pegawai tidak ditemukan ('+name+').');
+          if (matches.length > 1) errors.push('Baris '+(index+2)+': nama "'+name+'" tidak unik, ditemukan '+matches.length+' akun.');
+          if (nameKey && seen.has(nameKey)) errors.push('Baris '+(index+2)+': nama pegawai duplikat dalam file ('+name+').');
+          if (nameKey) seen.add(nameKey);
           if (nextKompBalance > 0 && !activeDate) errors.push('Baris '+(index+2)+': saldo CKOMP lebih dari 0 wajib memiliki CKOMP Aktif Sejak.');
           if (activeRaw !== '' && activeRaw !== null && activeRaw !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(activeDate || '')) errors.push('Baris '+(index+2)+': CKOMP Aktif Sejak harus berupa tanggal yang valid.');
           if (Object.prototype.hasOwnProperty.call(values,'saldo_cuti_kompensasi')) {
@@ -4576,15 +4676,10 @@
           } else if (activeRaw !== '' && activeRaw !== null && activeRaw !== undefined) {
             values.saldo_cuti_kompensasi_aktif_sejak = activeDate;
           }
-          if (!email) errors.push('Baris '+(index+2)+': Email wajib diisi.');
-          if (email && !profile) errors.push('Baris '+(index+2)+': email tidak ditemukan ('+email+').');
-          if (email && seen.has(email)) errors.push('Baris '+(index+2)+': email duplikat ('+email+').');
-          if (email) seen.add(email);
-          if (!provided && !values.saldo_cuti_kompensasi_aktif_sejak) errors.push('Baris '+(index+2)+': isi minimal satu kolom saldo atau tanggal aktif CKOMP.');
+          if (!provided && !Object.prototype.hasOwnProperty.call(values,'saldo_cuti_kompensasi_aktif_sejak')) errors.push('Baris '+(index+2)+': isi minimal satu kolom saldo atau tanggal aktif CKOMP.');
           return {
-            email,
+            name,
             user_id: profile?.id || null,
-            name: profile?.nama_lengkap || profile?.full_name || email,
             values,
             activeDate: Object.prototype.hasOwnProperty.call(values,'saldo_cuti_kompensasi_aktif_sejak') ? values.saldo_cuti_kompensasi_aktif_sejak : (profile?.saldo_cuti_kompensasi_aktif_sejak || null),
             before: {
@@ -4594,7 +4689,7 @@
             },
             row_number: index+2
           };
-        }).filter(x => x.email);
+        }).filter(x => x.name);
         if (errors.length) {
           preview.textContent = errors.slice(0,25).join('\n') + (errors.length>25?'\nDan '+(errors.length-25)+' kesalahan lainnya.':'');
           bulkLeaveUpdateRows = [];
@@ -4604,9 +4699,9 @@
         const lines = bulkLeaveUpdateRows.slice(0,30).map(row => {
           const changes = Object.keys(row.values).filter(key=>key!=='saldo_cuti_kompensasi_aktif_sejak').map(key => label(key)+': '+row.before[key]+' → '+row.values[key]).join(', ');
           const expiry = row.activeDate ? bulkAddMonths(row.activeDate,2) : 'Mengikuti batch saldo yang ada';
-          return row.name+' ('+row.email+') | '+(changes || 'Tidak ada perubahan saldo')+' | CKOMP batch baru aktif: '+(row.activeDate||'Tidak ada batch baru')+' | Kedaluwarsa batch baru: '+(expiry);
+          return row.name+' | '+(changes || 'Tidak ada perubahan saldo')+' | CKOMP aktif: '+(row.activeDate||'Tidak ada batch baru')+' | Kedaluwarsa: '+expiry;
         });
-        preview.innerHTML = '<b>'+bulkLeaveUpdateRows.length+' pegawai siap diperbarui.</b><br>Untuk CKOMP, angka pada Excel adalah target saldo total. Jika lebih besar, selisihnya dicatat sebagai batch baru dengan masa berlaku 2 bulan. Jika lebih kecil, pengurangan dilakukan dari batch yang paling dekat kedaluwarsa.' +
+        preview.innerHTML = '<b>'+bulkLeaveUpdateRows.length+' pegawai siap diperbarui.</b><br>Pencocokan menggunakan Nama Pegawai yang unik. Untuk CKOMP, angka pada Excel adalah target saldo total. Jika lebih besar, selisihnya dicatat sebagai batch baru dengan masa berlaku 2 bulan. Jika lebih kecil, pengurangan dilakukan dari batch yang paling dekat kedaluwarsa.' +
           '<div style="margin-top:8px;white-space:pre-line;">'+lines.map(x=>esc(x)).join('\n')+'</div>' +
           (bulkLeaveUpdateRows.length>30?'<small>Menampilkan 30 baris pertama dari '+bulkLeaveUpdateRows.length+' pegawai.</small>':'');
         processBtn.style.display = 'inline-block';
@@ -4621,7 +4716,7 @@
       const result = document.getElementById('adminBulkLeaveResult');
       if (userProfile?.role !== 'superadmin') return alert('Akses khusus Super Admin.');
       if (!bulkLeaveUpdateRows.length) return alert('Periksa file saldo cuti terlebih dahulu.');
-      if (!confirm('Perbarui saldo cuti '+bulkLeaveUpdateRows.length+' pegawai? Saldo CKOMP yang bertambah akan dicatat sebagai pemberian saldo baru dengan masa berlaku 2 bulan.')) return;
+      if (!confirm('Perbarui saldo cuti '+bulkLeaveUpdateRows.length+' pegawai berdasarkan Nama Pegawai? Saldo CKOMP yang bertambah akan dicatat sebagai pemberian saldo baru dengan masa berlaku 2 bulan.')) return;
       btn.disabled = true;
       result.textContent = 'Memperbarui saldo cuti...';
       let updated = 0, failed = [];
@@ -4647,7 +4742,7 @@
             }
             updated++;
           } catch(err) {
-            failed.push('Baris '+row.row_number+' ('+row.email+'): '+(err.message||err));
+            failed.push('Baris '+row.row_number+' ('+row.name+'): '+(err.message||err));
           }
         }
         result.textContent = 'Update selesai. Berhasil: '+updated+'. Gagal: '+failed.length+'.' + (failed.length?'\n'+failed.join('\n'):'');
