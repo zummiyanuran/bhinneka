@@ -1940,7 +1940,19 @@
           .select('id,granted_days,remaining_days,active_from,expires_on,note,created_at')
           .eq('user_id', data.id).order('expires_on', {ascending:true});
         if (kompError) console.warn('Riwayat CKOMP tidak dapat dimuat:', kompError);
-        const validKompBatches = (kompBatches || []).filter(b => Number(b.remaining_days) > 0 && b.expires_on >= new Date().toISOString().slice(0,10));
+        const tanggalHariIniKomp = new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Jakarta'});
+        const semuaKompBatches = kompBatches || [];
+        const validKompBatches = semuaKompBatches.filter(b =>
+          Number(b.remaining_days) > 0 &&
+          (!b.active_from || b.active_from <= tanggalHariIniKomp) &&
+          (!b.expires_on || b.expires_on >= tanggalHariIniKomp)
+        ).sort((a,b) => String(a.expires_on || '9999-12-31').localeCompare(String(b.expires_on || '9999-12-31')));
+        const saldoKompTanggalBelumDiatur = semuaKompBatches.some(b =>
+          Number(b.remaining_days) > 0 && (!b.active_from || !b.expires_on)
+        );
+        const saldoKompSudahKedaluwarsa = validKompBatches.length === 0 && semuaKompBatches.some(b =>
+          Number(b.remaining_days) > 0 && b.expires_on && b.expires_on < tanggalHariIniKomp
+        );
         data.saldo_cuti_kompensasi = validKompBatches.reduce((sum,b)=>sum+Number(b.remaining_days||0),0);
         userProfile = data;
         const nama = data.nama_lengkap || data.full_name || currentUser.email;
