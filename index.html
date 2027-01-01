@@ -175,12 +175,11 @@
         <button type="button" id="modeAdminBtn" onclick="setSuperAdminMode('admin')">Mode Super Admin</button>
       </div>
       <nav id="adminWorkspaceNav" class="hidden" aria-label="Navigasi Super Admin">
-        <button type="button" data-admin-page="dashboard" onclick="switchAdminPage('dashboard')">Dashboard & Manajemen</button>
+        <button type="button" data-admin-page="dashboard" onclick="switchAdminPage('dashboard')">Employee Directory</button>
         <button type="button" data-admin-page="approvals" onclick="switchAdminPage('approvals')">Persetujuan</button>
         <button type="button" data-admin-page="overtime" onclick="switchAdminPage('overtime')">Pengajuan Lembur</button>
         <button type="button" data-admin-page="attendance" onclick="switchAdminPage('attendance')">Kehadiran</button>
         <button type="button" data-admin-page="leave" onclick="switchAdminPage('leave')">Cuti</button>
-        <button type="button" data-admin-page="employees" onclick="switchAdminPage('employees')">Direktori Pegawai</button>
       </nav>
       <!-- TAB NAVIGASI -->
       <div class="nav-tabs">
@@ -1008,7 +1007,9 @@
       });
       document.querySelectorAll('#adminWorkspaceNav [data-admin-page]').forEach(btn=>btn.classList.toggle('active',btn.dataset.adminPage===page));
       document.getElementById('tabApprove').classList.toggle('hidden',page!=='approvals');
-      if(page==='employees') {
+      if(page==='employees' || page==='dashboard') {
+        const employeePage=document.getElementById('adminPageEmployees');
+        if(employeePage) employeePage.classList.remove('hidden');
         muatMenuSuperAdmin();
       } else if(page==='approvals') {
         muatDaftarPersetujuan();
