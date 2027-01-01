@@ -350,8 +350,6 @@
         <button id="btnMasuk" onclick="catatPresensi('Masuk')">Clockin</button>
         <button id="btnPulang" class="btn-pulang" onclick="catatPresensi('Pulang')">Clockout</button>
         
-        <h4 style="margin-top:15px; margin-bottom:6px;">Riwayat Harian Saya</h4>
-        <div id="riwayatList" style="max-height:160px; overflow-y:auto;"></div>
       </div>
 
       <div id="tabRekapSaya" class="hidden" style="text-align:left">
@@ -370,6 +368,7 @@
         <p style="font-size:12px;color:#64748b;margin:0 0 12px;">Pilih jenis riwayat yang ingin dilihat. Riwayat akan ditampilkan di bagian ini saja.</p>
         <label for="riwayatSayaJenis" style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;">Jenis riwayat</label>
         <select id="riwayatSayaJenis" onchange="muatAktivitasSaya()" style="width:100%;margin-bottom:12px;">
+          <option value="presensi">Riwayat Presensi Harian</option>
           <option value="cuti">Pengajuan Cuti</option>
           <option value="lembur">Pengajuan Lembur</option>
           <option value="claim_absen">Klaim Presensi</option>
@@ -418,8 +417,6 @@
         <textarea id="claimReqDesc" placeholder="Tuliskan alasan pengajuan presensi..." rows="3"></textarea>
         <button class="btn-secondary" onclick="kirimPengajuan('claim_absen')">Kirim Pengajuan Presensi</button>
 
-        <h4 style="display:none;" style="margin-top:15px; margin-bottom:6px;">Riwayat Pengajuan Presensi Saya</h4>
-        <div id="riwayatClaimList" style="display:none;" style="max-height:140px; overflow-y:auto;"></div>
       </div>
 
       <!-- TAB 4: FORM & STATUS CUTI -->
@@ -451,8 +448,6 @@
         <textarea id="reqDesc" placeholder="Tuliskan keterangan / alasan pengambilan cuti..." rows="3"></textarea>
         <button class="btn-warning" onclick="kirimPengajuan('cuti')">Kirim Pengajuan Cuti</button>
 
-        <h4 style="display:none;" style="margin-top:15px; margin-bottom:6px;">Riwayat Status Cuti Saya</h4>
-        <div id="riwayatCutiList" style="display:none;" style="max-height:140px; overflow-y:auto;"></div>
       </div>
 
       <!-- TAB 5: FORM PENGAJUAN LEMBUR -->
@@ -520,8 +515,6 @@
         <textarea id="lemburReqDesc" placeholder="Tuliskan uraian tugas/alasan lembur..." rows="3"></textarea>
         <button class="btn-secondary" onclick="kirimPengajuan('lembur')">Kirim Pengajuan Lembur</button>
 
-        <h4 style="display:none;" style="margin-top:15px; margin-bottom:6px;">Riwayat Pengajuan Lembur Saya</h4>
-        <div id="riwayatLemburList" style="display:none;" style="max-height:140px; overflow-y:auto;"></div>
       </div>
 
       <!-- TAB 6: FORM PERUBAHAN SHIFT -->
@@ -550,8 +543,6 @@
         <textarea id="shiftReqDesc" placeholder="Tuliskan alasan perubahan shift..." rows="3"></textarea>
         <button class="btn-purple" onclick="kirimPengajuan('shift')">Kirim Pengajuan Shift</button>
 
-        <h4 style="display:none;" style="margin-top:15px; margin-bottom:6px;">Riwayat Perubahan Shift Saya</h4>
-        <div id="riwayatShiftList" style="display:none;" style="max-height:140px; overflow-y:auto;"></div>
       </div>
 
       <!-- TAB PERSETUJUAN PERMOHONAN -->
@@ -1445,6 +1436,25 @@
         await muatRiwayatSaldoTahunan(currentUser.id, 'riwayatSaldoCutiSaya', false);
         return;
       }
+      if (jenis === 'presensi') {
+        target.innerHTML = '<small>Memuat riwayat presensi...</small>';
+        try {
+          const {data,error} = await supabaseClient.from('attendances').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(300);
+          if(error) throw error;
+          const rows = data || [];
+          target.innerHTML = rows.length ? rows.map(item => {
+            const d = new Date(item.created_at || Date.now());
+            const tanggal = d.toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',year:'numeric'});
+            const jam = item.jam_masuk || '-';
+            const lokasi = item.alamat || ([item.latitude,item.longitude].filter(v=>v!==null&&v!==undefined).join(', ') || '-');
+            return '<div class="list-item"><b>'+esc(tanggal)+'</b> · Absen '+esc(item.tipe||'Masuk')+' ('+esc(jam)+')<br><small>📍 '+esc(lokasi)+'</small></div>';
+          }).join('') : '<div class="list-item" style="padding:14px;color:#64748b;">Belum ada riwayat presensi.</div>';
+        } catch(error) {
+          console.error('Gagal memuat riwayat presensi:',error);
+          target.innerHTML = '<div class="list-item">Riwayat presensi belum dapat dimuat. Silakan coba lagi.</div>';
+        }
+        return;
+      }
       target.innerHTML = '<small>Memuat riwayat...</small>';
       const esc = value => String(value ?? '-').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
       try {
@@ -1670,7 +1680,6 @@
 
       userAttendances = data || [];
 
-      const list = document.getElementById('riwayatList');
       const btnMasuk = document.getElementById('btnMasuk');
       const btnPulang = document.getElementById('btnPulang');
 
@@ -1724,16 +1733,6 @@
         }
       });
 
-      if (gabunganRiwayat.length > 0) {
-        list.innerHTML = gabunganRiwayat.map(item => `
-          <div class="list-item">
-            <b>${item.tglDisplay}</b> - Absen ${item.tipe} (${item.jam})<br>
-            <small>📍 ${item.lokasi}</small>
-          </div>
-        `).join('');
-      } else {
-        list.innerHTML = "<small style='color:#64748b;'>Belum ada riwayat presensi.</small>";
-      }
     }
 
     async function muatUserRequests() {
@@ -2368,6 +2367,7 @@
     }
 
     async function muatRiwayatCuti() {
+      return;
       const list = document.getElementById('riwayatCutiList');
       const { data } = await supabaseClient
         .from('requests')
@@ -2399,6 +2399,7 @@
     }
 
     async function muatRiwayatLembur() {
+      return;
       const list = document.getElementById('riwayatLemburList');
       const { data } = await supabaseClient
         .from('requests')
@@ -2430,6 +2431,7 @@
     }
 
     async function muatRiwayatShift() {
+      return;
       const list = document.getElementById('riwayatShiftList');
       const { data } = await supabaseClient
         .from('requests')
@@ -2472,6 +2474,7 @@
     }
 
     async function muatRiwayatClaim() {
+      return;
       const list = document.getElementById('riwayatClaimList');
       const { data } = await supabaseClient
         .from('requests')
