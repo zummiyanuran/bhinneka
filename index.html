@@ -1021,7 +1021,7 @@
           </select>
 
           <label style="font-size:11px;">Unit Kerja / Divisi:</label>
-          <select id="adminNewUnit"><option value="">-- Pilih Unit Kerja --</option><option value="Bidang Sumber Daya Manusia, Hukum dan Kerja Sama">Bidang Sumber Daya Manusia, Hukum dan Kerja Sama</option><option value="Bidang Umum">Bidang Umum</option><option value="Divisi Pemantauan">Divisi Pemantauan</option><option value="Divisi Pengembangan Sistem Pemulihan">Divisi Pengembangan Sistem Pemulihan</option><option value="Divisi Pendidikan">Divisi Pendidikan</option><option value="Divisi Reformasi Hukum dan Kebijakan">Divisi Reformasi Hukum dan Kebijakan</option><option value="Divisi Advokasi Internasional">Divisi Advokasi Internasional</option><option value="Gugus Kerja Perempuan Pekerja">Gugus Kerja Perempuan Pekerja</option><option value="Tim Kesekretariatan">Tim Kesekretariatan</option><option value="Gugus Kerja Perempuan dalam Kebhinekaan">Gugus Kerja Perempuan dalam Kebhinekaan</option><option value="Divisi Pusat Pengetahuan">Divisi Pusat Pengetahuan</option><option value="Bidang Keuangan">Bidang Keuangan</option></select>
+          <select id="adminNewUnit"><option value="">-- Pilih Unit Kerja --</option><option value="Bidang Sumber Daya Manusia, Hukum dan Kerja Sama">Bidang Sumber Daya Manusia, Hukum dan Kerja Sama</option><option value="Bidang Umum">Bidang Umum</option><option value="Divisi Pemantauan">Divisi Pemantauan</option><option value="Divisi Pengembangan Sistem Pemulihan">Divisi Pengembangan Sistem Pemulihan</option><option value="Divisi Pendidikan">Divisi Pendidikan</option><option value="Divisi Reformasi Hukum dan Kebijakan">Divisi Reformasi Hukum dan Kebijakan</option><option value="Divisi Advokasi Internasional">Divisi Advokasi Internasional</option><option value="Gugus Kerja Perempuan Pekerja">Gugus Kerja Perempuan Pekerja</option><option value="Tim Kesekretariatan">Tim Kesekretariatan</option><option value="Gugus Kerja Perempuan dalam Kebhinekaan">Gugus Kerja Perempuan dalam Kebhinekaan</option><option value="Divisi Pusat Pengetahuan">Divisi Pusat Pengetahuan</option><option value="Bidang Keuangan">Bidang Keuangan</option><option value="Divisi Partisipasi Masyarakat">Divisi Partisipasi Masyarakat</option></select>
 
           <label style="font-size:11px;">Pilih Atasan Direct (Approval Line):</label>
           <select id="adminNewSupervisor">
@@ -3638,7 +3638,7 @@
           <label>Jenis Kelamin</label>
           <select id="jenisKelamin_${id}"><option value="">-- Belum diisi --</option><option value="Laki-laki" ${u.jenis_kelamin==='Laki-laki'?'selected':''}>Laki-laki</option><option value="Perempuan" ${u.jenis_kelamin==='Perempuan'?'selected':''}>Perempuan</option><option value="Lainnya" ${u.jenis_kelamin==='Lainnya'?'selected':''}>Lainnya</option></select>
           <label>Unit Kerja / Divisi</label>
-          <select id="unit_${id}"><option value="">-- Pilih Unit Kerja --</option>${["Bidang Sumber Daya Manusia, Hukum dan Kerja Sama","Bidang Umum","Divisi Pemantauan","Divisi Pengembangan Sistem Pemulihan","Divisi Pendidikan","Divisi Reformasi Hukum dan Kebijakan","Divisi Advokasi Internasional","Gugus Kerja Perempuan Pekerja","Tim Kesekretariatan","Gugus Kerja Perempuan dalam Kebhinekaan","Divisi Pusat Pengetahuan","Bidang Keuangan"].map(v=>'<option value="'+v+'" '+(u.unit_kerja===v?'selected':'')+'>'+v+'</option>').join('')}</select>
+          <select id="unit_${id}"><option value="">-- Pilih Unit Kerja --</option>${["Bidang Sumber Daya Manusia, Hukum dan Kerja Sama","Bidang Umum","Divisi Pemantauan","Divisi Pengembangan Sistem Pemulihan","Divisi Pendidikan","Divisi Reformasi Hukum dan Kebijakan","Divisi Advokasi Internasional","Gugus Kerja Perempuan Pekerja","Tim Kesekretariatan","Gugus Kerja Perempuan dalam Kebhinekaan","Divisi Pusat Pengetahuan","Bidang Keuangan","Divisi Partisipasi Masyarakat"].map(v=>'<option value="'+v+'" '+(u.unit_kerja===v?'selected':'')+'>'+v+'</option>').join('')}</select>
           <label>Posisi (Job Position)</label>
           <select id="jobPosition_${id}">
             <option value="">-- Pilih Posisi --</option>
@@ -4462,9 +4462,11 @@
           row_number:i+2
         })).filter(x=>x.full_name||x.email);
         const errors=[],seenNames=new Set(),seenEmails=new Set();
+         const allowedUnits = ['Bidang Sumber Daya Manusia, Hukum dan Kerja Sama','Bidang Umum','Divisi Pemantauan','Divisi Pengembangan Sistem Pemulihan','Divisi Pendidikan','Divisi Reformasi Hukum dan Kebijakan','Divisi Advokasi Internasional','Gugus Kerja Perempuan Pekerja','Tim Kesekretariatan','Gugus Kerja Perempuan dalam Kebhinekaan','Divisi Pusat Pengetahuan','Bidang Keuangan','Divisi Partisipasi Masyarakat'];
         bulkUserRows.forEach(x=>{
           const nameKey=bulkNormalizeName(x.full_name);
           if(!x.full_name||!x.unit_kerja||!x.job_position) errors.push('Baris '+x.row_number+': Full Name, Organization, dan Job Position wajib diisi.');
+           if(x.unit_kerja&&!allowedUnits.includes(x.unit_kerja)) errors.push('Baris '+x.row_number+': Organization tidak termasuk dalam 13 unit kerja yang tersedia.');
           if(x.agama&&!['Islam','Kristen','Katolik','Hindu','Buddha','Konghucu','Kepercayaan terhadap Tuhan Yang Maha Esa','Lainnya'].includes(x.agama)) errors.push('Baris '+x.row_number+': nilai Religion tidak dikenal.');
           if(x.jenis_kelamin&&!['Laki-laki','Perempuan','Lainnya'].includes(x.jenis_kelamin)) errors.push('Baris '+x.row_number+': Gender harus Laki-laki, Perempuan, atau Lainnya.');
           if(nameKey&&seenNames.has(nameKey)) errors.push('Baris '+x.row_number+': Nama Pegawai duplikat dalam file ('+x.full_name+').');
@@ -4854,12 +4856,12 @@
   const phone = document.getElementById('adminNewPhone').value.trim();
   const password = document.getElementById('adminNewPassword').value;
   const role = document.getElementById('adminNewRole').value;
-  const unit = document.getElementById('adminNewUnit').value.trim() || 'Umum';
+  const unit = document.getElementById('adminNewUnit').value.trim();
   const spvId = document.getElementById('adminNewSupervisor').value || null;
   const status = document.getElementById('status');
 
-  if (!name || !email || !password) {
-    return status.innerHTML = "<span style='color:red'>Lengkapi nama, email, dan password!</span>";
+  if (!name || !email || !password || !unit) {
+    return status.innerHTML = "<span style='color:red'>Lengkapi nama, email, password, dan pilih unit kerja!</span>";
   }
 
   status.innerText = "Mendaftarkan akun baru...";
