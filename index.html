@@ -943,7 +943,7 @@
         </div>
         <div class="employee-detail-section">
           <h4>Import Jadwal Shift</h4>
-          <p class="admin-record-meta">Format Excel: Nama Pegawai, Bulan (YYYY-MM), lalu kolom tanggal 1 sampai akhir bulan. Satu pegawai cukup satu baris. Isi sel dengan kode shift saja, misalnya FT, EM, FM, WFH FT, WFH EM, KLO, DO, S1, PG, SG, MM, NS1, NS2, atau S2. Sel tanggal yang kosong tidak mengubah jadwal yang sudah ada.</p>
+          <p class="admin-record-meta">Template Excel otomatis berisi seluruh pegawai dan jadwal shift existing pada bulan yang dipilih. Satu pegawai satu baris, tanggal menjadi kolom, isi dengan kode shift saja. Sel kosong tidak mengubah jadwal yang sudah ada. Isi sel dengan kode shift saja, misalnya FT, EM, FM, WFH FT, WFH EM, KLO, DO, S1, PG, SG, MM, NS1, NS2, atau S2. Sel tanggal yang kosong tidak mengubah jadwal yang sudah ada.</p>
           <div class="admin-actions" style="margin:8px 0;align-items:center;gap:8px;flex-wrap:wrap;">
             <label for="adminBulkShiftMonth" style="font-size:12px;">Bulan template</label>
             <input type="month" id="adminBulkShiftMonth" value="2027-01" style="max-width:180px;">
@@ -3419,7 +3419,7 @@
     async function buildShiftMatrixWorkbook(period,download=true) {
       if(userProfile?.role!=='superadmin') throw new Error('Akses khusus Super Admin.');
       if(!window.XLSX) throw new Error('Pustaka Excel belum tersedia.');
-      if(!/^\\d{4}-\\d{2}$/.test(period)) throw new Error('Pilih bulan yang valid.');
+      if(!/^\d{4}-\d{2}$/.test(period)) throw new Error('Pilih bulan yang valid.');
       const [year,month]=period.split('-').map(Number);
       const days=new Date(year,month,0).getDate();
       const [{profiles},requests]=await Promise.all([
