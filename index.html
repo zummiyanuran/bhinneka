@@ -4177,7 +4177,7 @@
       if(!rekapSayaRows.length)return;
       const mode=document.getElementById('rekapSayaFilter').value;
       const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-      const problem=r=>!r.future&&(r.warning||(!r.complete&&r.partial&&!r.leave)||(!r.complete&&!r.today&&!r.leave&&new Date(r.date+'T12:00:00+07:00').getUTCDay()%6!==0));
+      const problem=r=>!r.future&&(r.warning||r.lateMinutes>0||r.earlyMinutes>0||(!r.complete&&r.partial&&!r.leave)||(!r.complete&&!r.today&&!r.leave&&new Date(r.date+'T12:00:00+07:00').getUTCDay()%6!==0));
       const side=a=>a.records.length?a.records.map(v=>'<b>'+esc(v.jam||'—')+'</b> · '+esc(v.method)).join('<br>'):'—';
       const notes=a=>a.notes.map(esc).join('<br>');
       const rows=rekapSayaRows;
