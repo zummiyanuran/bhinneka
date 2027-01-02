@@ -3416,21 +3416,68 @@
         adminExportWorkbook(rows,'Data Cuti','Data_Cuti_BHINNEKA');
       } catch(e){alert('Gagal ekspor data cuti: '+(e.message||e));}
     }
+    async function buildShiftMatrixWorkbook(period,download=true) {
+      if(userProfile?.role!=='superadmin') throw new Error('Akses khusus Super Admin.');
+      if(!window.XLSX) throw new Error('Pustaka Excel belum tersedia.');
+      if(!/^\\d{4}-\\d{2}$/.test(period)) throw new Error('Pilih bulan yang valid.');
+      const [year,month]=period.split('-').map(Number);
+      const days=new Date(year,month,0).getDate();
+      const [{profiles},requests]=await Promise.all([
+        adminEmployeeNameMap(),
+        adminFetchAllRows('requests','id,user_id,type,shift_choice,date,end_date,status,created_at','date')
+      ]);
+      const allowedProfiles=profiles.filter(p=>String(p.nama_lengkap||p.full_name||'').trim());
+      const byUserDate=new Map();
+      requests.filter(r=>String(r.type||'').toLowerCase()==='shift' && String(r.date||'').slice(0,7)===period && String(r.status||'').toLowerCase()==='disetujui')
+        .sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')))
+        .forEach(r=>byUserDate.set(r.user_id+'|'+r.date,r.shift_choice||''));
+      const rows=allowedProfiles.sort((a,b)=>String(a.nama_lengkap||a.full_name||'').localeCompare(String(b.nama_lengkap||b.full_name||''),'id')).map(p=>{
+        const row={'Employee Name':p.nama_lengkap||p.full_name||''};
+        for(let day=1;day<=days;day++){
+          const date=period+'-'+String(day).padStart(2,'0');
+          row[date]=byUserDate.get(p.id+'|'+date)||'';
+        }
+        row['Organization']=p.unit_kerja||'';
+        row['Job Position']=p.job_position||'';
+        row['Job Level']=p.job_level||'';
+        return row;
+      });
+      const ws=XLSX.utils.json_to_sheet(rows);
+      ws['!cols']=[{wch:34},...Array.from({length:days},()=>({wch:13})),{wch:42},{wch:30},{wch:24}];
+      if(ws['!ref']) ws['!autofilter']={ref:ws['!ref']};
+      const wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb,ws,'Jadwal Shift');
+      const codeRows=[
+        ['Kode Shift','Makna'],
+        ['FT','Full Time (09.00 - 17.00)'],
+        ['EM','Early Morning (08.00 - 16.00)'],
+        ['FM','Flex Morning (10.00 - 18.00)'],
+        ['WFH FT','Work From Home Full Time'],
+        ['WFH EM','Work From Home Early Morning'],
+        ['KLO','Kegiatan Luar Kantor'],
+        ['S1','Shift 1'],
+        ['PG','Pagi'],
+        ['SG','Sore'],
+        ['MM','Malam'],
+        ['NS1','Night Shift 1 (09.00 - 17.00)'],
+        ['NS2','Night Shift 2'],
+        ['S2','Shift 2'],
+        ['DO','Day Off']
+      ];
+      const codeSheet=XLSX.utils.aoa_to_sheet(codeRows);
+      codeSheet['!cols']=[{wch:18},{wch:40}];
+      XLSX.utils.book_append_sheet(wb,codeSheet,'Daftar Kode Shift');
+      if(download) XLSX.writeFile(wb,'Jadwal_Shift_BHINNEKA_'+period+'.xlsx');
+      return {workbook:wb,rows};
+    }
     async function exportShiftAdminExcel() {
       try {
         adminEnsureSuperAdminExport();
-        const [{map},requests]=await Promise.all([
-          adminEmployeeNameMap(),
-          adminFetchAllRows('requests','id,user_id,type,shift_choice,description,date,end_date,status,created_at','date')
-        ]);
         const period=adminGetExportPeriod();
-        const rows=requests.filter(r=>String(r.type||'').toLowerCase()==='shift' && String(r.date||'').slice(0,7)===period).map(r=>{
-          const p=map.get(r.user_id)||{};
-          return {'Nama Pegawai':p.nama_lengkap||p.full_name||'-','Email':p.email||'','Employee ID':p.employee_id||'','Posisi':p.job_position||'','Unit Kerja':p.unit_kerja||'','Tanggal':r.date||'','Shift':r.shift_choice||'','Tanggal Selesai':r.end_date||r.date||'','Status':r.status||'','Keterangan':r.description||'','ID Jadwal':r.id};
-        }).sort((a,b)=>String(a['Tanggal']).localeCompare(String(b['Tanggal']))||String(a['Nama Pegawai']).localeCompare(String(b['Nama Pegawai']),'id'));
-        adminExportWorkbook(rows,'Jadwal Shift','Jadwal_Shift_BHINNEKA_'+period);
+        await buildShiftMatrixWorkbook(period,true);
       } catch(e){alert('Gagal ekspor jadwal shift: '+(e.message||e));}
     }
+
     async function exportBukuBesarCutiExcel() {
       try {
         adminEnsureSuperAdminExport();
@@ -3460,41 +3507,16 @@
       ws['!cols']=[16,28,30,30,26,16,16,36,28,20,22,25,18].map(wch=>({wch}));
       XLSX.writeFile(wb,'Template_Import_Data_Kepegawaian.xlsx');
     }
-    function downloadBulkShiftTemplate() {
+    async function downloadBulkShiftTemplate() {
       if(userProfile?.role!=='superadmin') return alert('Akses khusus Super Admin.');
-      const monthInput=document.getElementById('adminBulkShiftMonth');
-      const period=monthInput?.value || new Date().toISOString().slice(0,7);
-      const parts=period.split('-').map(Number);
-      if(parts.length!==2 || !parts[0] || parts[1]<1 || parts[1]>12) return alert('Pilih bulan template yang valid.');
-      const totalDays=new Date(parts[0],parts[1],0).getDate();
-      const header={'Nama Pegawai':'Nama sesuai profil BHINNEKA','Bulan (YYYY-MM)':period};
-      for(let day=1;day<=totalDays;day++) header[String(day)]='';
-      const ws=XLSX.utils.json_to_sheet([header]);
-      const wb=XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb,ws,'Jadwal Shift');
-      ws['!cols']=[{wch:36},{wch:16},...Array.from({length:totalDays},()=>({wch:12}))];
-      const codeRows=[
-        ['Kode Shift','Makna'],
-        ['FT','Full Time'],
-        ['EM','Early Morning'],
-        ['FM','Flex Morning (10.00 - 18.00)'],
-        ['WFH FT','Work From Home Full Time'],
-        ['WFH EM','Work From Home Early Morning'],
-        ['KLO','Kegiatan Luar Kantor'],
-        ['S1','Shift 1'],
-        ['PG','Pagi'],
-        ['SG','Sore'],
-        ['MM','Malam'],
-        ['NS1','Night Shift 1'],
-        ['NS2','Night Shift 2'],
-        ['S2','Shift 2'],
-        ['DO','Day Off']
-      ];
-      const codeSheet=XLSX.utils.aoa_to_sheet(codeRows);
-      codeSheet['!cols']=[{wch:18},{wch:36}];
-      XLSX.utils.book_append_sheet(wb,codeSheet,'Daftar Kode Shift');
-      XLSX.writeFile(wb,'Template_Import_Jadwal_Shift_'+period+'.xlsx');
+      const period=document.getElementById('adminBulkShiftMonth')?.value || new Date().toISOString().slice(0,7);
+      try {
+        const {rows}=await buildShiftMatrixWorkbook(period,true);
+        const preview=document.getElementById('adminBulkShiftPreview');
+        if(preview) preview.textContent='Template '+period+' berhasil dibuat dengan '+rows.length+' pegawai dan jadwal shift existing. Ubah kode shift yang diperlukan, lalu unggah kembali file ini.';
+      } catch(e){alert('Gagal membuat template shift: '+(e.message||e));}
     }
+
 
     async function exportDataKepegawaian() {
       if (userProfile?.role !== 'superadmin') return alert('Akses khusus Super Admin.');
@@ -4579,73 +4601,63 @@
         if(!window.adminEmployeesCache?.length) await muatMenuSuperAdmin();
         const profiles=window.adminEmployeesCache||[];
         const wb=XLSX.read(await input.files[0].arrayBuffer(),{type:'array',cellDates:true});
-        const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:true});
-        if(!rows.length) throw new Error('File tidak memiliki baris data.');
-        const get=(row,aliases)=>{const key=Object.keys(row).find(k=>aliases.includes(bulkNormalizeHeader(k)));return key?row[key]:'';};
+        const sheet=wb.Sheets[wb.SheetNames[0]];
+        const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',raw:true});
+        if(matrix.length<2) throw new Error('File tidak memiliki baris data.');
+        const headers=matrix[0].map(v=>String(v??'').trim());
+        const nameIndex=headers.findIndex(h=>['Employee Name','Nama Pegawai','Nama','Full Name'].includes(h));
+        if(nameIndex<0) throw new Error('Kolom Employee Name/Nama Pegawai tidak ditemukan.');
+        const dateColumns=headers.map((h,index)=>({header:h,index,date:/^\\d{4}-\\d{2}-\\d{2}$/.test(h)?h:null})).filter(x=>x.date);
+        const legacyMonthIndex=headers.findIndex(h=>['Bulan (YYYY-MM)','Bulan','Month','Periode'].includes(h));
+        const legacyDayColumns=headers.map((h,index)=>({header:h,index,day:/^(?:0?[1-9]|[12]\\d|3[01])$/.test(h)?Number(h):(/^Tanggal\\s+\\d+$/i.test(h)?Number(h.replace(/\\D/g,'')):null)})).filter(x=>x.day);
+        if(!dateColumns.length && (legacyMonthIndex<0||!legacyDayColumns.length)) throw new Error('Kolom tanggal tidak ditemukan. Gunakan format tanggal YYYY-MM-DD pada header seperti template.');
         const codes={
-          'FT':'FT (09.00 - 17.00)',
-          'EM':'EM (08.00 - 16.00)',
-          'FM':'FM (10.00 - 18.00)',
-          'WFH FT':'WFH FT (09.00 - 17.00)',
-          'WFH EM':'WFH EM (08.00 - 16.00)',
-          'KLO':'Kegiatan Luar Kantor (09.00 - 17.00)',
-          'S1':'S1 (07.00 - 15.00)',
-          'PG':'PG (07.00 - 15.00)',
-          'SG':'SG (15.00 - 23.00)',
-          'MM':'MM (23.00 - 07.00)',
-          'NS1':'NS1 (09.00 - 17.00)',
-          'NS2':'NS2 (14.00 - 22.00)',
-          'S2':'S2 (09.00 - 17.00)',
+          'FT':'FT (09.00 - 17.00)','EM':'EM (08.00 - 16.00)','FM':'FM (10.00 - 18.00)',
+          'WFH FT':'WFH FT (09.00 - 17.00)','WFH EM':'WFH EM (08.00 - 16.00)',
+          'KLO':'Kegiatan Luar Kantor (09.00 - 17.00)','S1':'S1 (07.00 - 15.00)',
+          'PG':'PG (07.00 - 15.00)','SG':'SG (15.00 - 23.00)','MM':'MM (23.00 - 07.00)',
+          'NS1':'NS1 (09.00 - 17.00)','NS2':'NS2 (14.00 - 22.00)','S2':'S2 (09.00 - 17.00)',
           'DO':'Day Off (00.00 - 00.00)'
         };
-        const errors=[],seenNames=new Set();
-        bulkShiftImportRows=[];
-        rows.forEach((row,index)=>{
-          const name=String(get(row,['namapegawai','nama','namalengkap','fullname','name'])||'').trim();
-          const month=String(get(row,['bulanyyyymm','bulan','month','periode'])||'').trim();
-          if(!name && !month && Object.values(row).every(v=>v===''||v===null)) return;
-          if(!name){errors.push('Baris '+(index+2)+': Nama Pegawai wajib diisi.');return;}
-          if(!/^\d{4}-\d{2}$/.test(month)){errors.push('Baris '+(index+2)+': Bulan wajib berformat YYYY-MM.');return;}
-          const [year,monthNum]=month.split('-').map(Number);
-          if(monthNum<1||monthNum>12){errors.push('Baris '+(index+2)+': Bulan tidak valid ('+month+').');return;}
-          const daysInMonth=new Date(year,monthNum,0).getDate();
+        const errors=[],seenNames=new Set(),seenDates=new Set();
+        matrix.slice(1).forEach((values,index)=>{
+          const rowNumber=index+2;
+          const name=String(values[nameIndex]??'').trim();
+          if(!name && values.every(v=>v===''||v===null)) return;
+          if(!name){errors.push('Baris '+rowNumber+': nama pegawai wajib diisi.');return;}
           const nameKey=bulkNormalizeName(name);
-          if(seenNames.has(nameKey)) errors.push('Baris '+(index+2)+': Nama Pegawai muncul lebih dari satu kali dalam bulan '+month+'. Gabungkan jadwalnya menjadi satu baris.');
+          if(seenNames.has(nameKey)) errors.push('Baris '+rowNumber+': nama pegawai duplikat ('+name+').');
           seenNames.add(nameKey);
           const matches=profiles.filter(p=>bulkNormalizeName(p.nama_lengkap||p.full_name)===nameKey);
-          if(matches.length===0){errors.push('Baris '+(index+2)+': nama pegawai tidak ditemukan ('+name+').');return;}
-          if(matches.length>1){errors.push('Baris '+(index+2)+': nama "'+name+'" tidak unik, ditemukan '+matches.length+' akun.');return;}
-          let daysAdded=0;
-          for(let day=1;day<=31;day++){
-            const raw=row[String(day)] ?? row[String(day).padStart(2,'0')] ?? row['Tanggal '+day] ?? row['Tgl '+day] ?? '';
-            const value=String(raw??'').trim();
-            if(!value) continue;
-            if(day>daysInMonth){errors.push('Baris '+(index+2)+': tanggal '+day+' tidak berlaku pada '+month+'.');continue;}
+          if(matches.length!==1){errors.push('Baris '+rowNumber+': '+(matches.length?'nama tidak unik':'pegawai tidak ditemukan')+' ('+name+').');return;}
+          const columns=dateColumns.length?dateColumns:legacyDayColumns.map(c=>{
+            const month=String(values[legacyMonthIndex]??'').trim();
+            const [y,m]=month.split('-').map(Number);
+            return {index:c.index,date:/^\\d{4}-\\d{2}$/.test(month)&&m>=1&&m<=12&&c.day<=new Date(y,m,0).getDate()?month+'-'+String(c.day).padStart(2,'0'):null};
+          });
+          columns.forEach(col=>{
+            if(!col.date) return;
+            const value=String(values[col.index]??'').trim();
+            if(!value) return;
+            if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(col.date)){errors.push('Baris '+rowNumber+': tanggal kolom tidak valid.');return;}
             const code=Object.keys(codes).find(k=>k.toLowerCase()===value.toLowerCase());
-            if(!code){errors.push('Baris '+(index+2)+', tanggal '+day+': kode shift tidak dikenal ('+value+'). Gunakan FT, EM, FM, WFH FT, WFH EM, KLO, S1, PG, SG, MM, NS1, NS2, S2, atau DO.');continue;}
-            const date=month+'-'+String(day).padStart(2,'0');
-            bulkShiftImportRows.push({
-              user_id:matches[0].id,name,date,shift_choice:codes[code],row_number:index+2,shift_code:code
-            });
-            daysAdded++;
-          }
-          if(!daysAdded) errors.push('Baris '+(index+2)+': tidak ada kode shift yang diisi pada kolom tanggal.');
-        });
-        const seenDates=new Set();
-        bulkShiftImportRows.forEach(item=>{
-          const key=item.user_id+'|'+item.date;
-          if(seenDates.has(key)) errors.push('Baris '+item.row_number+': jadwal duplikat untuk '+item.name+' pada '+item.date+'.');
-          seenDates.add(key);
+            if(!code){errors.push('Baris '+rowNumber+', '+col.date+': kode shift tidak dikenal ('+value+').');return;}
+            const key=matches[0].id+'|'+col.date;
+            if(seenDates.has(key)) errors.push('Baris '+rowNumber+': jadwal duplikat untuk '+name+' pada '+col.date+'.');
+            seenDates.add(key);
+            bulkShiftImportRows.push({user_id:matches[0].id,name,date:col.date,shift_choice:codes[code],row_number:rowNumber,shift_code:code});
+          });
         });
         if(errors.length){
-          preview.textContent=errors.slice(0,30).join('\n')+(errors.length>30?'\nDan '+(errors.length-30)+' kesalahan lainnya.':'');
-          bulkShiftImportRows=[];
-          return;
+          preview.textContent=errors.slice(0,30).join('\\n')+(errors.length>30?'\\nDan '+(errors.length-30)+' kesalahan lainnya.':'');
+          bulkShiftImportRows=[];return;
         }
-        preview.innerHTML='<b>'+bulkShiftImportRows.length+' tanggal shift siap diimpor untuk '+new Set(bulkShiftImportRows.map(x=>x.user_id)).size+' pegawai.</b><br>Format satu pegawai per baris. Semua kode shift ('+Object.keys(codes).join(', ')+') diterjemahkan ke nilai yang dikenali BHINNEKA. Sel kosong tidak mengubah jadwal.';
+        preview.innerHTML='<b>'+bulkShiftImportRows.length+' tanggal shift siap diimpor untuk '+new Set(bulkShiftImportRows.map(x=>x.user_id)).size+' pegawai.</b><br>Format matriks: satu pegawai per baris dan tanggal per kolom. Sel kosong tidak mengubah jadwal yang sudah ada.';
         processBtn.style.display='inline-block';
       }catch(err){preview.textContent='Gagal membaca file: '+(err.message||err);bulkShiftImportRows=[];}
     }
+
+
     async function importBulkShiftRows() {
       const btn=document.getElementById('adminBulkShiftImportBtn'), result=document.getElementById('adminBulkShiftResult');
       if(userProfile?.role!=='superadmin') return alert('Akses khusus Super Admin.');
