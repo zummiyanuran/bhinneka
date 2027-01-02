@@ -1105,6 +1105,22 @@
             </div>
           </section>
 
+          <section id="approvalDelegationPanel" style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;margin-top:12px;">
+            <h4 style="margin:0 0 8px;color:#31244b;">Delegasi Approval Line</h4>
+            <p style="font-size:12px;color:#64748b;margin:0 0 10px;">Alihkan kewenangan persetujuan sementara kepada pegawai dalam unit kerja yang sama. Delegasi berlaku untuk cuti, lembur, tukar shift, dan klaim presensi.</p>
+            <div id="approvalDelegationForm" class="hidden">
+              <label for="approvalDelegateSelect">Delegasikan kepada</label>
+              <select id="approvalDelegateSelect"><option value="">-- Pilih pegawai satu unit --</option></select>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+                <div><label for="approvalDelegateStart">Tanggal mulai</label><input type="date" id="approvalDelegateStart"></div>
+                <div><label for="approvalDelegateEnd">Tanggal berakhir</label><input type="date" id="approvalDelegateEnd"></div>
+              </div>
+              <button type="button" class="btn-purple" onclick="buatDelegasiApproval()">Aktifkan Delegasi</button>
+            </div>
+            <div id="approvalDelegationStatus" role="status" style="font-size:12px;margin:8px 0;"></div>
+            <div id="approvalDelegationList"></div>
+          </section>
+
           <section style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;">
             <h4 style="margin:0 0 10px;color:#31244b;">Ringkasan Saldo Cuti</h4>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;">
@@ -2710,6 +2726,7 @@
         const { count: directReportCount } = await supabaseClient.from('profiles')
           .select('id', { count: 'exact', head: true }).eq('supervisor_id', currentUser.id);
         const canApprove = role === 'superadmin' || (directReportCount || 0) > 0;
+        await muatDelegasiApproval();
         if (canApprove) {
           document.getElementById('tabApproveBtn').classList.remove('hidden');
         } else {
@@ -3220,6 +3237,50 @@
       }
     }
 
+    async function muatDelegasiApproval() {
+      const panel=document.getElementById('approvalDelegationPanel');
+      if(!panel||!currentUser?.id)return;
+      const form=document.getElementById('approvalDelegationForm');
+      const status=document.getElementById('approvalDelegationStatus');
+      const list=document.getElementById('approvalDelegationList');
+      const {data:me,error:meError}=await supabaseClient.from('profiles').select('id,unit_kerja').eq('id',currentUser.id).single();
+      if(meError||!me){status.textContent='Gagal memuat profil delegasi.';return;}
+      const {count}=await supabaseClient.from('profiles').select('id',{count:'exact',head:true}).eq('supervisor_id',currentUser.id);
+      const canDelegate=(count||0)>0;
+      form.classList.toggle('hidden',!canDelegate);
+      if(canDelegate){
+        const {data:peers,error:peerError}=await supabaseClient.from('profiles').select('id,nama_lengkap,full_name,job_position,job_level').eq('unit_kerja',me.unit_kerja).neq('id',currentUser.id).order('nama_lengkap');
+        if(peerError){status.textContent='Gagal memuat daftar pegawai satu unit.';return;}
+        document.getElementById('approvalDelegateSelect').innerHTML='<option value="">-- Pilih pegawai satu unit --</option>'+(peers||[]).map(p=>'<option value="'+p.id+'">'+String(p.nama_lengkap||p.full_name||'Pegawai').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+' · '+String(p.job_position||p.job_level||'Pegawai')+'</option>').join('');
+      }
+      const {data:delegations,error}=await supabaseClient.from('approval_delegations').select('id,delegator_id,delegate_id,starts_on,ends_on,active').eq('delegator_id',currentUser.id).order('starts_on',{ascending:false});
+      if(error){status.textContent='Gagal memuat riwayat delegasi: '+error.message;return;}
+      const peerIds=[...(delegations||[]).map(d=>d.delegate_id)];
+      const {data:names}=peerIds.length?await supabaseClient.from('profiles').select('id,nama_lengkap,full_name').in('id',peerIds):{data:[]};
+      const map=Object.fromEntries((names||[]).map(p=>[p.id,p.nama_lengkap||p.full_name||'Pegawai']));
+      list.innerHTML=(delegations||[]).length?(delegations||[]).map(d=>'<div style="padding:9px 0;border-top:1px solid #eee;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;"><span><b>'+String(map[d.delegate_id]||'Pegawai')+'</b><br><small>'+d.starts_on+' sampai '+d.ends_on+' · '+(d.active?'Aktif':'Tidak aktif')+'</small></span>'+(d.active?'<button type="button" class="btn-secondary" onclick="batalkanDelegasiApproval(\''+d.id+'\')">Batalkan</button>':'')+'</div>').join(''):'<small>Belum ada riwayat delegasi.</small>';
+    }
+    async function buatDelegasiApproval(){
+      const delegateId=document.getElementById('approvalDelegateSelect')?.value;
+      const starts=document.getElementById('approvalDelegateStart')?.value;
+      const ends=document.getElementById('approvalDelegateEnd')?.value;
+      const status=document.getElementById('approvalDelegationStatus');
+      if(!delegateId||!starts||!ends){status.textContent='Pilih pegawai serta tanggal mulai dan berakhir.';return;}
+      if(ends<starts){status.textContent='Tanggal berakhir tidak boleh sebelum tanggal mulai.';return;}
+      const {error}=await supabaseClient.rpc('create_approval_delegation',{p_delegate_id:delegateId,p_starts_on:starts,p_ends_on:ends});
+      if(error){status.textContent='Gagal mengaktifkan delegasi: '+error.message;return;}
+      status.textContent='Delegasi berhasil diaktifkan.';
+      await muatDelegasiApproval();
+      await muatDaftarPersetujuan();
+    }
+    async function batalkanDelegasiApproval(id){
+      if(!confirm('Batalkan delegasi approval ini?'))return;
+      const {data,error}=await supabaseClient.rpc('cancel_approval_delegation',{p_id:id});
+      if(error||!data){alert('Gagal membatalkan delegasi: '+(error?.message||'Delegasi tidak ditemukan.'));return;}
+      await muatDelegasiApproval();
+      await muatDaftarPersetujuan();
+    }
+
     async function muatDaftarPersetujuan() {
       const list = document.getElementById('approvalList');
       const statusFilterEl = document.getElementById('approvalStatusFilter');
@@ -3242,6 +3303,12 @@
       let reqs, profilesData;
       try {
         [reqs, profilesData] = await Promise.all([ambilSemua('requests', q => q.eq('status',selectedStatus)),ambilSemua('profiles')]);
+        let delegatedProfileIds=[];
+        if(!isSuperAdmin){
+          const {data:delegations,error:delegationError}=await supabaseClient.from('approval_delegations').select('delegator_id').eq('delegate_id',currentUser.id).eq('active',true).lte('starts_on',new Date().toISOString().slice(0,10)).gte('ends_on',new Date().toISOString().slice(0,10));
+          if(delegationError) throw delegationError;
+          delegatedProfileIds=(delegations||[]).map(d=>d.delegator_id);
+        }
         reqs.sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)));
         // Mode Super Admin: halaman ini khusus klaim presensi. Cuti dan lembur ada di halaman masing-masing.
         if (isSuperAdmin) reqs = reqs.filter(r => r.type === 'claim_absen');
@@ -3284,8 +3351,9 @@
           }
 
           const isDirectBawahan = pemohonProfile?.supervisor_id === currentUser.id;
-          // Hanya atasan langsung pada approval line yang melihat pengajuan.
-          return isDirectBawahan;
+          const isDelegatedBawahan = delegatedProfileIds.includes(pemohonProfile?.supervisor_id);
+          // Atasan langsung atau penerima delegasi aktif dapat melihat pengajuan.
+          return isDirectBawahan || isDelegatedBawahan;
         });
 
         if (filteredReqs.length === 0) {
