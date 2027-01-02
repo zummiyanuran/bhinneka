@@ -93,6 +93,18 @@
     .btn-cancel-request { margin-top:8px; padding:6px 12px; border:1px solid #b91c1c; border-radius:6px; background:transparent; color:#b91c1c; cursor:pointer; }
     .role-badge { display: inline-block; background: #e0e7ff; color: #4338ca; padding: 2px 8px; border-radius: 12px; font-size: 10px; font-weight: bold; margin-bottom: 4px; }
     .unit-badge { display: inline-block; background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 12px; font-size: 10px; font-weight: bold; margin-bottom: 8px; }
+    .rekap-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0 18px}
+    .rekap-summary-card{border:1px solid #e5e1eb;border-radius:12px;background:#fff;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:center}
+    .rekap-summary-card small{font-size:12px;color:#625b6b}.rekap-summary-card strong{font-size:25px;line-height:1.2;color:#352044}.rekap-summary-card span{font-size:11px;color:#777;grid-column:1}
+    .rekap-summary-card.warn{border-color:#f3d4a5;background:#fffaf2}.rekap-summary-card.ok{border-color:#cde8d5;background:#f7fcf8}.rekap-summary-card.info{border-color:#d9d1e8;background:#faf8fd}
+    .rekap-day-card{border:1px solid #e7e3eb;border-radius:14px;background:#fff;padding:14px;margin:10px 0;box-shadow:0 2px 8px rgba(35,20,50,.04);overflow-wrap:anywhere}
+    .rekap-day-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}.rekap-day-head small{display:block;color:#777;margin-top:4px}
+    .rekap-status,.rekap-flag{display:inline-block;border-radius:999px;padding:5px 9px;font-size:11px;font-weight:700;background:#f1eff4;color:#5e5368}
+    .rekap-status.ok,.rekap-flag.ok{background:#eaf7ee;color:#18743a}.rekap-status.warn,.rekap-flag.warn{background:#fff2dc;color:#9a5700}
+    .rekap-punch-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:13px 0}
+    .rekap-punch-grid>div{background:#f8f7fa;border-radius:10px;padding:10px;min-width:0}.rekap-punch-grid small{display:block;color:#777;margin-bottom:5px}.rekap-punch-grid strong{font-size:13px;font-weight:600}
+    .rekap-flags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.rekap-overtime{border-top:1px solid #eee;padding-top:10px;margin-top:10px;font-size:13px}
+    @media(max-width:520px){.rekap-punch-grid{grid-template-columns:1fr 1fr}.rekap-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     .filter-month-box { background: #f8fafc; padding: 8px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .filter-month-box label { font-size: 11px; font-weight: bold; color: #334155; }
     .filter-month-box input, .filter-month-box select { width: auto; margin: 0; padding: 4px 8px; font-size: 12px; }
@@ -4048,6 +4060,30 @@
       });
       return [...new Set(issues)];
     }
+    function rekapJadwalShift(date, requests) {
+      const approved = requests.filter(a => a.type === 'shift' && a.status === 'Disetujui')
+        .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+      const item = approved[0];
+      const raw = String(item?.shift_choice || 'FT').trim();
+      if (/^day\s*off/i.test(raw)) return {off:true,code:'Day Off'};
+      const code = raw.replace(/^Shift\s+/i,'').split(/\s|\(/)[0].toUpperCase();
+      const times = {
+        FT:['09:00','17:00'],'WFH':['09:00','17:00'],'WFH FT':['09:00','17:00'],
+        EM:['08:00','16:00'],FM:['10:00','18:00'],'WFH EM':['08:00','16:00'],
+        S1:['07:00','15:00'],PG:['07:00','15:00'],SG:['15:00','23:00'],
+        MM:['23:00','07:00'],NS1:['09:00','17:00'],NS2:['14:00','22:00'],
+        S2:['09:00','17:00'],KLO:['09:00','17:00']
+      };
+      const key = code === 'WFH' && /WFH\s*EM/i.test(raw) ? 'WFH EM' : code;
+      const pair = times[key] || ['09:00','17:00'];
+      return {off:false,code:raw,start:pair[0],end:pair[1]};
+    }
+    function rekapSelisih(actual, expected, type) {
+      const a=rekapMenit(actual), e=rekapMenit(expected);
+      if(a===null||e===null)return 0;
+      if(type==='late') return Math.max(0,a-e);
+      return Math.max(0,e-a);
+    }
     async function muatRekapSaya() {
       if (!currentUser) return;
       const generation = ++rekapSayaGeneration, uid = currentUser.id;
@@ -4062,7 +4098,7 @@
       try {
         const [att,req] = await Promise.all([
           ambilSemua('attendances',q=>q.eq('user_id',uid).gte('created_at',first+'T00:00:00+07:00').lt('created_at',next+'T00:00:00+07:00')),
-          ambilSemua('requests',q=>q.eq('user_id',uid).gte('date',first).lt('date',next).in('type',['claim_absen','lembur','cuti','izin']))
+          ambilSemua('requests',q=>q.eq('user_id',uid).gte('date',first).lt('date',next).in('type',['claim_absen','lembur','cuti','izin','shift']))
         ]);
         if (generation !== rekapSayaGeneration || currentUser?.id !== uid) return;
         const today = tanggalWIB(new Date());
@@ -4072,11 +4108,15 @@
           const masuk=rekapSisi(aa,rr,'Masuk'), pulang=rekapSisi(aa,rr,'Pulang');
           const complete=!!(masuk.jam && pulang.jam && !masuk.ambiguous && !pulang.ambiguous);
           const leave=rr.some(a=>['cuti','izin'].includes(a.type)&&a.status==='Disetujui');
+          const shift=rekapJadwalShift(date,rr);
+          const workday=!([0,6].includes(new Date(date+'T12:00:00+07:00').getUTCDay()));
+          const lateMinutes=!shift.off&&workday&&masuk.jam?rekapSelisih(masuk.jam,shift.start,'late'):0;
+          const earlyMinutes=!shift.off&&workday&&pulang.jam?rekapSelisih(pulang.jam,shift.end,'early'):0;
           const lemburRows=rr.filter(a=>a.type==='lembur');
           const overtime=[...lemburRows.filter(a=>!['Disetujui','Dibatalkan'].includes(a.status)),...lemburRows.filter(a=>a.status==='Disetujui').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||String(b.id).localeCompare(String(a.id))).slice(0,1)].map(a=>({req:a,issues:date>today?[]:rekapCekLembur(a,masuk,pulang)}));
           const warning=overtime.some(a=>a.issues.length);
           const partial=!!(masuk.records.length || pulang.records.length || masuk.notes.length || pulang.notes.length);
-          return {date,masuk,pulang,complete,leave,overtime,warning,partial,future:date>today,today:date===today};
+          return {date,masuk,pulang,complete,leave,overtime,warning,partial,shift,lateMinutes,earlyMinutes,future:date>today,today:date===today};
         });
         renderRekapSaya();
       } catch(e) {
@@ -4141,14 +4181,22 @@
       const side=a=>a.records.length?a.records.map(v=>'<b>'+esc(v.jam||'—')+'</b> · '+esc(v.method)).join('<br>'):'—';
       const notes=a=>a.notes.map(esc).join('<br>');
       const rows=rekapSayaRows;
-      summary.textContent='Lengkap: '+rows.filter(r=>r.complete).length+' hari | Presensi sebagian / perlu diperiksa: '+rows.filter(r=>!r.future&&!r.complete&&r.partial&&!r.leave).length+' hari | Ada pengajuan lembur: '+rows.filter(r=>r.overtime.length).length+' hari | Lembur perlu diperiksa: '+rows.filter(r=>r.warning).length+' hari';
+      summary.innerHTML='<div class="rekap-summary-grid">'+[
+        ['Presensi lengkap',rows.filter(r=>r.complete).length,'hari','ok'],
+        ['Perlu diperiksa',rows.filter(r=>!r.future&&!r.complete&&r.partial&&!r.leave).length,'hari','warn'],
+        ['Terlambat',rows.filter(r=>r.lateMinutes>0).length,'hari','warn'],
+        ['Early clockout',rows.filter(r=>r.earlyMinutes>0).length,'hari','warn'],
+        ['Pengajuan lembur',rows.filter(r=>r.overtime.length).length,'hari','info'],
+        ['Lembur perlu diperiksa',rows.filter(r=>r.warning).length,'hari','warn']
+      ].map(x=>'<div class="rekap-summary-card '+x[3]+'"><small>'+x[0]+'</small><strong>'+x[1]+'</strong><span>'+x[2]+'</span></div>').join('')+'</div>';
       list.innerHTML=rows.filter(r=>mode==='all'||(mode==='problem'?problem(r):r.overtime.length)).map(r=>{
         const label=r.warning?'⚠ Lembur perlu diperiksa':r.complete?'Presensi lengkap':r.future?'Belum berlangsung':r.leave?'Cuti/izin disetujui':r.today?'Hari berjalan':r.partial?'Presensi belum lengkap':'Tidak ada data presensi';
         const color=r.warning?'#b91c1c':r.complete?'#15803d':'#64748b';
         const overtime=r.overtime.length?r.overtime.map(a=>'<div style="margin-top:5px">'+esc(a.req.shift_choice||'Jam belum tersedia')+' · '+esc(a.req.status||'Status tidak diketahui')+(a.issues.length?'<div style="color:#b91c1c">⚠ '+a.issues.map(esc).join('<br>⚠ ')+'</div>':a.req.status==='Ditolak'?'':r.future?' · Belum dapat diverifikasi':' · Waktu sesuai presensi')+'</div>').join(''):'Tidak ada pengajuan lembur';
         const options = opsiKlaimRekap(r);
         const action = options.length ? '<button type="button" class="btn-secondary" style="margin-top:8px" data-claim-date="'+esc(r.date)+'">Ajukan Penyesuaian Waktu Presensi — '+(options.length===2?'Clockin &amp; Clockout':options[0]==='Masuk'?'Clockin':'Clockout')+'</button>' : (r.warning||!r.complete&&r.partial) && !r.future ? '<small>Jika klaim sudah diajukan atau data perlu verifikasi manual, hubungi SDM untuk koreksi.</small>' : '';
-        return '<div class="list-item" style="border-left:3px solid '+color+';padding:10px;overflow-wrap:anywhere"><b>'+esc(new Date(r.date+'T12:00:00+07:00').toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'short',year:'numeric'}))+'</b><div style="color:'+color+';font-weight:bold">'+label+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0"><div>Clockin<br>'+side(r.masuk)+'<br><small>'+notes(r.masuk)+'</small></div><div>Clockout<br>'+side(r.pulang)+'<br><small>'+notes(r.pulang)+'</small></div></div><div><b>Lembur:</b> '+overtime+'</div>'+action+(r.overtime.length?'<button type="button" class="btn-secondary" style="margin-top:8px;background:#d97706;color:#fff" data-lembur-date="'+esc(r.date)+'">Ajukan Perbaikan Data Lembur</button>':'')+'</div>';
+        const punctuality=(r.lateMinutes?'<span class="rekap-flag warn">Terlambat '+r.lateMinutes+' menit</span>':'')+(r.earlyMinutes?'<span class="rekap-flag warn">Early clockout '+r.earlyMinutes+' menit</span>':'');
+        return '<article class="rekap-day-card"><div class="rekap-day-head"><div><b>'+esc(new Date(r.date+'T12:00:00+07:00').toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'short',year:'numeric'}))+'</b><small>Shift: '+esc(r.shift?.code||'FT')+(r.shift?.off?'':' · '+esc(r.shift.start)+'-'+esc(r.shift.end))+'</small></div><span class="rekap-status '+(r.warning?'warn':r.complete?'ok':'neutral')+'">'+label+'</span></div><div class="rekap-punch-grid"><div><small>Clockin</small><strong>'+side(r.masuk)+'</strong></div><div><small>Clockout</small><strong>'+side(r.pulang)+'</strong></div></div><div class="rekap-flags">'+(punctuality||'<span class="rekap-flag ok">Tidak ada keterlambatan / early clockout</span>')+'</div><div class="rekap-overtime"><b>Lembur</b>'+overtime+'</div>'+action+(r.overtime.length?'<button type="button" class="btn-secondary" style="margin-top:8px;background:#d97706;color:#fff" data-lembur-date="'+esc(r.date)+'">Ajukan Perbaikan Data Lembur</button>':'')+'</article>';
       }).join('')||'Tidak ada tanggal sesuai filter.';
       list.querySelectorAll('[data-lembur-date]').forEach(btn=>btn.addEventListener('click',()=>bukaLemburDariRekap(btn.dataset.lemburDate)));
       list.querySelectorAll('[data-claim-date]').forEach(btn=>btn.addEventListener('click',()=>bukaKlaimDariRekap(btn.dataset.claimDate)));
