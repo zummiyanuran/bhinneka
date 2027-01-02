@@ -1660,7 +1660,7 @@
         const [p,a,r,shifts]=await Promise.all([
           supabaseClient.from('profiles').select('id,nama_lengkap,full_name,email,employee_id,unit_kerja,job_position,job_level'),
           kind==='attendance'?supabaseClient.from('attendances').select('id,user_id,jam_masuk,tipe,status,alamat,created_at').gte('created_at',startDate+'T00:00:00+07:00').lt('created_at',endDate+'T00:00:00+07:00').order('created_at',{ascending:true}).limit(10000):Promise.resolve({data:[],error:null}),
-          kind==='attendance'?Promise.resolve({data:[],error:null}):supabaseClient.from('requests').select('id,user_id,type,shift_choice,date,end_date,leave_days,status,description,created_at,cancelled_at,cancellation_reason').eq('type',kind==='leave'?'cuti':'lembur').order('created_at',{ascending:false}).limit(3000),
+          kind==='attendance'?Promise.resolve({data:[],error:null}):supabaseClient.from('requests').select('id,user_id,type,shift_choice,date,end_date,leave_days,status,description,created_at,approved_at,approved_by,cancelled_at,cancellation_reason').eq('type',kind==='leave'?'cuti':'lembur').order('created_at',{ascending:false}).limit(3000),
           kind==='attendance'?supabaseClient.from('requests').select('id,user_id,type,shift_choice,date,status,created_at').eq('type','shift').gte('date',startDate).lt('date',endDate).order('created_at',{ascending:false}).limit(10000):Promise.resolve({data:[],error:null})
         ]);
         if(p.error||a.error||r.error||shifts.error) throw p.error||a.error||r.error||shifts.error;
@@ -1741,7 +1741,7 @@
       document.getElementById(leave?'adminLeaveList':'adminOvertimeList').innerHTML=rows.map(r=>{
         const p=byId[r.user_id]||{}, name=p.nama_lengkap||p.full_name||p.email||'Pegawai tidak ditemukan';
         const actionButtons='<div class="admin-actions">'+(r.status==='Pending'?'<button class="btn-approve" onclick="updateStatusIzin(&quot;'+esc(r.id)+'&quot;,&quot;Disetujui&quot;)">Setujui</button><button class="btn-reject" onclick="updateStatusIzin(&quot;'+esc(r.id)+'&quot;,&quot;Ditolak&quot;)">Tolak</button>':'')+(['Pending','Disetujui'].includes(r.status)?'<button class="btn-reject" onclick="batalkanPengajuan(&quot;'+esc(r.id)+'&quot;,this)">Batalkan</button>':'')+'</div>';
-        return '<article class="admin-record"><div class="admin-record-head"><div><div class="admin-record-name">'+esc(name)+'</div><div class="admin-record-meta">'+esc(p.job_position||'Posisi belum diisi')+' · '+esc(p.unit_kerja||'-')+'</div></div><span class="admin-status">'+esc(r.status||'-')+'</span></div><div class="admin-record-meta">'+esc(leave?'Jenis cuti: ':'Jenis lembur: ')+esc(r.shift_choice||r.type||'-')+'</div><div class="admin-record-meta">'+esc(r.date||'-')+(r.end_date?' s.d. '+esc(r.end_date):'')+(leave?' · '+esc(r.leave_days??'-')+' hari kerja':'')+'</div>'+(r.description?'<div class="admin-record-detail">'+esc(r.description)+'</div>':'')+actionButtons+'</article>';
+        return '<article class="admin-record"><div class="admin-record-head"><div><div class="admin-record-name">'+esc(name)+'</div><div class="admin-record-meta">'+esc(p.job_position||'Posisi belum diisi')+' · '+esc(p.unit_kerja||'-')+'</div></div><span class="admin-status">'+esc(r.status||'-')+'</span></div><div class="admin-record-meta">'+esc(leave?'Jenis cuti: ':'Jenis lembur: ')+esc(r.shift_choice||r.type||'-')+'</div><div class="admin-record-meta">Tanggal cuti: '+esc(r.date||'-')+(r.end_date?' s.d. '+esc(r.end_date):'')+(leave?' · '+esc(r.leave_days??'-')+' hari kerja':'')+'</div><div class="admin-record-meta">Tanggal pengajuan: '+esc(r.created_at?new Date(r.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB':'-')+'</div>'+(leave?'<div class="admin-record-meta">Tanggal persetujuan: '+esc(r.approved_at?new Date(r.approved_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB':'-')+'</div>':'')+(r.description?'<div class="admin-record-detail">'+esc(r.description)+'</div>':'')+actionButtons+'</article>';
       }).join('')||'<div class="admin-record">Tidak ada pengajuan untuk filter ini.</div>';
     }
     const tutorialSteps = [
@@ -2128,7 +2128,8 @@
             + '<div style="margin-top:6px;"><b>Tanggal:</b> '+esc(tanggal || '-')+'</div>'
             + '<div><b>Detail:</b> '+esc(detail)+'</div>'
             + (item.leave_days != null ? '<div><b>Jumlah hari:</b> '+esc(item.leave_days)+' hari kerja</div>' : '')
-            + '<small style="display:block;color:#64748b;margin-top:5px;">Diajukan: '+esc(item.created_at ? new Date(item.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB' : '-')+'</small>'
+            + '<small style="display:block;color:#64748b;margin-top:5px;">Tanggal pengajuan: '+esc(item.created_at ? new Date(item.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB' : '-')+'</small>'
+            + (jenis === 'cuti' ? '<small style="display:block;color:#64748b;">Tanggal cuti: '+esc(tanggal || '-')+'</small><small style="display:block;color:#64748b;">Tanggal disetujui: '+esc(item.approved_at ? new Date(item.approved_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB' : '-')+'</small>' : '')
             + (item.cancellation_reason ? '<small style="display:block;color:#64748b;">Alasan pembatalan: '+esc(item.cancellation_reason)+'</small>' : '')
             + kontrolPembatalan(item)
             + '</article>';
@@ -3713,12 +3714,19 @@
         <div class="employee-detail-section">
           <h4>Saldo Cuti</h4>
           <div class="employee-detail-grid">
-            <div><label>Cuti Tahunan (CT)</label><input type="number" id="saldoTahunan_${id}" value="${Number(u.saldo_cuti_tahunan||0)}" min="0"></div>
-            <div><label>Cuti Kompensasi (CKOMP)</label><input type="number" id="saldo_${id}" value="${Number(u.saldo_cuti_kompensasi||0)}" min="0"></div>
-            <div><label>CKOMP Aktif Sejak</label><input type="date" id="saldoKompAktif_${id}" value="${esc(u.saldo_cuti_kompensasi_aktif_sejak||'')}"><small>Berlaku 2 bulan sejak tanggal ini.</small></div>
-            <div><label>CKOMP Kedaluwarsa Pada</label><input type="text" value="${esc(u.saldo_cuti_kompensasi_kedaluwarsa_pada||'Diisi otomatis setelah tanggal aktif ditentukan')}" readonly></div>
-            <div><label>Cuti Besar (CB)</label><input type="number" id="saldoBesar_${id}" value="${Number(u.saldo_cuti_besar||0)}" min="0"></div>
+            <div><label>Cuti Tahunan (CT)</label><input type="number" value="${Number(u.saldo_cuti_tahunan||0)}" readonly></div>
+            <div><label>Cuti Kompensasi (CKOMP)</label><input type="number" value="${Number(u.saldo_cuti_kompensasi||0)}" readonly></div>
+            <div><label>Cuti Besar (CB)</label><input type="number" value="${Number(u.saldo_cuti_besar||0)}" readonly></div>
           </div>
+          <p class="admin-record-meta">Saldo hanya dapat diubah melalui transaksi penyesuaian agar setiap perubahan tercatat di buku besar.</p>
+          <div class="employee-detail-grid">
+            <div><label>Jenis saldo</label><select id="leaveAdjustType_${id}"><option value="CT">Cuti Tahunan (CT)</option><option value="CKOMP">Cuti Kompensasi (CKOMP)</option><option value="CB">Cuti Besar (CB)</option></select></div>
+            <div><label>Penyesuaian hari (+ tambah, - kurangi)</label><input type="number" id="leaveAdjustDelta_${id}" step="1" placeholder="Contoh: 2 atau -1"></div>
+            <div><label>CKOMP aktif sejak (khusus penambahan)</label><input type="date" id="leaveAdjustActive_${id}"></div>
+            <div><label>Alasan penyesuaian</label><input type="text" id="leaveAdjustReason_${id}" placeholder="Wajib diisi"></div>
+          </div>
+          <div class="employee-detail-actions"><button type="button" class="btn-purple" onclick="adminAdjustLeaveBalance('${id}')">Simpan Penyesuaian Saldo</button></div>
+          <div id="leaveAdjustResult_${id}" class="admin-record-meta" role="status"></div>
         </div>
         <div class="employee-detail-section">
           <h4>Riwayat Saldo Cuti</h4>
@@ -4959,7 +4967,7 @@
           supabaseClient.from('annual_leave_rollovers').select('leave_year,previous_balance,carried_days,expired_days,new_year_grant,processed_on').eq('user_id', targetUserId).order('leave_year', {ascending:false}),
           supabaseClient.from('compensation_leave_ledger').select('transaction_type,days,balance_after,active_from,expires_on,description,created_at').eq('user_id', targetUserId).order('created_at', {ascending:false}),
           supabaseClient.from('leave_balance_ledger').select('leave_type,transaction_type,days,balance_after,description,created_at').eq('user_id', targetUserId).order('created_at', {ascending:false}),
-          supabaseClient.from('requests').select('type,shift_choice,date,end_date,leave_days,status,description,created_at,cancelled_at,cancellation_reason').eq('user_id', targetUserId).eq('type','cuti').order('created_at', {ascending:false}).limit(500)
+          supabaseClient.from('requests').select('type,shift_choice,date,end_date,leave_days,status,description,created_at,approved_at,approved_by,cancelled_at,cancellation_reason').eq('user_id', targetUserId).eq('type','cuti').order('created_at', {ascending:false}).limit(500)
         ]);
         for (const result of results) if (result.error) throw result.error;
         const [grantsResult, rolloverResult, kompResult, balanceResult, requestResult] = results;
@@ -5002,6 +5010,30 @@
       }
     }
 
+    async function adminAdjustLeaveBalance(targetUserId) {
+      if(userProfile?.role!=='superadmin') return alert('Akses khusus Super Admin.');
+      const type=document.getElementById('leaveAdjustType_'+targetUserId).value;
+      const delta=Number(document.getElementById('leaveAdjustDelta_'+targetUserId).value);
+      const reason=document.getElementById('leaveAdjustReason_'+targetUserId).value.trim();
+      const active=document.getElementById('leaveAdjustActive_'+targetUserId).value||null;
+      const result=document.getElementById('leaveAdjustResult_'+targetUserId);
+      if(!Number.isInteger(delta)||delta===0) return result.textContent='Masukkan jumlah hari berupa bilangan bulat, bukan nol.';
+      if(!reason) return result.textContent='Alasan penyesuaian wajib diisi.';
+      if(type==='CKOMP'&&delta>0&&!active) return result.textContent='Tanggal aktif wajib diisi untuk penambahan CKOMP.';
+      if(!confirm('Simpan penyesuaian '+type+' sebesar '+(delta>0?'+':'')+delta+' hari?\nAlasan: '+reason)) return;
+      result.textContent='Menyimpan transaksi penyesuaian...';
+      try {
+        const {data,error}=await supabaseClient.rpc('admin_adjust_leave_balance',{
+          p_user_id:targetUserId,p_leave_type:type,p_delta:delta,p_reason:reason,p_active_from:active
+        });
+        if(error) throw error;
+        result.textContent='Berhasil. Saldo '+type+' sekarang '+data+' hari. Transaksi tercatat di buku besar.';
+        document.getElementById('leaveAdjustDelta_'+targetUserId).value='';
+        document.getElementById('leaveAdjustReason_'+targetUserId).value='';
+        await Promise.all([muatRiwayatSaldoTahunan(targetUserId,'adminAnnualLeaveHistory_'+targetUserId,true),muatMenuSuperAdmin()]);
+      } catch(err) { result.textContent='Gagal memperbarui saldo: '+(err.message||err); }
+    }
+
     async function simpanPengaturanUser(targetUserId) {
       const roleBaru = document.getElementById(`role_${targetUserId}`).value;
       const unitBaru = document.getElementById(`unit_${targetUserId}`).value.trim();
@@ -5011,10 +5043,6 @@
       const jenisKelaminBaru = document.getElementById(`jenisKelamin_${targetUserId}`).value;
       const jobPositionBaru = document.getElementById(`jobPosition_${targetUserId}`).value;
       const jobLevelBaru = document.getElementById(`jobLevel_${targetUserId}`).value;
-      const saldoBaru = parseInt(document.getElementById(`saldo_${targetUserId}`).value) || 0;
-      const saldoTahunanBaru = parseInt(document.getElementById(`saldoTahunan_${targetUserId}`).value) || 0;
-      const saldoCutiBesarBaru = parseInt(document.getElementById(`saldoBesar_${targetUserId}`).value) || 0;
-      const saldoKompAktifSejak = document.getElementById(`saldoKompAktif_${targetUserId}`).value || null;
       const spvBaru = document.getElementById(`spv_${targetUserId}`).value || null;
       const pwdBaru = document.getElementById(`resetPwd_${targetUserId}`).value;
       const tanggalBergabung = document.getElementById(`tanggalBergabung_${targetUserId}`).value || null;
@@ -5036,8 +5064,6 @@
         unit_kerja: unitBaru,
         job_position: jobPositionBaru || null,
         job_level: jobLevelBaru || null,
-        saldo_cuti_tahunan: saldoTahunanBaru,
-        saldo_cuti_besar: saldoCutiBesarBaru,
         supervisor_id: spvBaru,
         tanggal_bergabung: tanggalBergabung,
         tanggal_berakhir: tanggalBerakhir
@@ -5052,14 +5078,6 @@
         status.innerHTML = `<span style='color:red'>Gagal Update: ${error.message}</span>`;
         return;
       }
-      const { error: kompUpdateError } = await supabaseClient.rpc('admin_set_compensation_leave_balance', {
-        p_user_id: targetUserId, p_target_balance: saldoBaru, p_active_from: saldoKompAktifSejak
-      });
-      if (kompUpdateError) {
-        status.innerHTML = `<span style='color:red'>Data pegawai tersimpan, tetapi saldo CKOMP gagal diperbarui: ${kompUpdateError.message}</span>`;
-        return;
-      }
-
       status.innerHTML = "<span style='color:green'>Data akun, posisi, tingkatan, masa kerja, approval line, dan saldo cuti berhasil diperbarui!</span>";
       document.getElementById(`resetPwd_${targetUserId}`).value = '';
       await muatMenuSuperAdmin();
