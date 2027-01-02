@@ -2725,7 +2725,17 @@
 
         const { count: directReportCount } = await supabaseClient.from('profiles')
           .select('id', { count: 'exact', head: true }).eq('supervisor_id', currentUser.id);
-        const canApprove = role === 'superadmin' || (directReportCount || 0) > 0;
+        const todayForDelegation = new Date().toISOString().slice(0,10);
+        const { data: activeApprovalDelegations, error: activeDelegationError } = await supabaseClient
+          .from('approval_delegations')
+          .select('id')
+          .eq('delegate_id', currentUser.id)
+          .eq('active', true)
+          .lte('starts_on', todayForDelegation)
+          .gte('ends_on', todayForDelegation);
+        if (activeDelegationError) console.error('Gagal memeriksa delegasi approval:', activeDelegationError);
+        const hasActiveDelegation = !activeDelegationError && (activeApprovalDelegations || []).length > 0;
+        const canApprove = role === 'superadmin' || (directReportCount || 0) > 0 || hasActiveDelegation;
         await muatDelegasiApproval();
         if (canApprove) {
           document.getElementById('tabApproveBtn').classList.remove('hidden');
