@@ -2641,6 +2641,11 @@
           Number(b.remaining_days) > 0 && b.expires_on && b.expires_on < tanggalHariIniKomp
         );
         data.saldo_cuti_kompensasi = validKompBatches.reduce((sum,b)=>sum+Number(b.remaining_days||0),0);
+        // Sinkronkan masa aktif CKOMP dari batch saldo, bukan kolom lama di profiles.
+        // Urutkan batch berdasarkan tanggal kedaluwarsa agar saldo yang paling dekat kedaluwarsa digunakan lebih dahulu.
+        const batchKompPrioritas = validKompBatches[0] || null;
+        data.saldo_cuti_kompensasi_aktif_sejak = batchKompPrioritas?.active_from || null;
+        data.saldo_cuti_kompensasi_kedaluwarsa_pada = batchKompPrioritas?.expires_on || null;
         userProfile = data;
         const nama = data.nama_lengkap || data.full_name || currentUser.email;
         const role = data.role || 'staf_divisi';
@@ -2932,9 +2937,11 @@
         if (shiftChoice === 'CKOMP') {
           const tanggalAktifK = userProfile?.saldo_cuti_kompensasi_aktif_sejak || null;
           const tanggalAkhirK = userProfile?.saldo_cuti_kompensasi_kedaluwarsa_pada || null;
-          const todayK = new Date().toISOString().slice(0,10);
+          const todayK = new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Jakarta'});
           if (!tanggalAktifK) return status.innerHTML = '<span style="color:red">Tanggal aktif saldo Cuti Kompensasi belum ditetapkan. Hubungi Super Admin.</span>';
-          if (tanggalAkhirK && todayK >= tanggalAkhirK) return status.innerHTML = '<span style="color:red">Saldo Cuti Kompensasi telah kedaluwarsa pada ' + tampilkanTanggalKepegawaian(tanggalAkhirK) + '.</span>';
+          if (tanggalAktifK > selectedDate) return status.innerHTML = '<span style="color:red">Saldo Cuti Kompensasi baru aktif pada ' + tampilkanTanggalKepegawaian(tanggalAktifK) + '.</span>';
+          if (tanggalAkhirK && selectedDate > tanggalAkhirK) return status.innerHTML = '<span style="color:red">Tanggal cuti melewati masa berlaku saldo Cuti Kompensasi yang berakhir pada ' + tampilkanTanggalKepegawaian(tanggalAkhirK) + '.</span>';
+          if (tanggalAkhirK && todayK > tanggalAkhirK) return status.innerHTML = '<span style="color:red">Saldo Cuti Kompensasi telah kedaluwarsa pada ' + tampilkanTanggalKepegawaian(tanggalAkhirK) + '.</span>';
           const saldoK = Number(userProfile?.saldo_cuti_kompensasi || 0);
           if (saldoK < leaveDays) return status.innerHTML = '<span style="color:red">Saldo Cuti Kompensasi tidak mencukupi. Dibutuhkan ' + leaveDays + ' hari, saldo ' + saldoK + ' hari.</span>'; 
         }
