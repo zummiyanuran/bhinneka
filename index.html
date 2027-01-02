@@ -578,7 +578,7 @@
         <div id="bhaiMessages" class="bhai-messages" aria-live="polite"></div>
         <div class="bhai-quick" id="bhaiQuick" aria-label="Pilih topik bantuan">
           <button type="button" onclick="tanyaBhai('Bagaimana cara melakukan presensi masuk dan pulang?')">Presensi</button>
-          <button type="button" onclick="tanyaBhai('Bagaimana melihat rekap presensi bulanan saya?')">Rekap presensi</button>
+          <button type="button" onclick="tanyaBhai('Bagaimana melihat rekap presensi bulanan saya?','rekap')">Rekap presensi</button>
           <button type="button" onclick="tanyaBhai('Bagaimana melihat riwayat pengajuan saya?')">Riwayat</button>
           <button type="button" onclick="tanyaBhai('Bagaimana melihat jadwal shift kerja?')">Jadwal shift</button>
           <button type="button" onclick="tanyaBhai('Saya lupa clockout, bagaimana mengajukan klaim presensi?')">Klaim presensi</button>
@@ -1869,11 +1869,14 @@
       }
       box.appendChild(bubble);box.scrollTop=box.scrollHeight;
     }
-    function tanyaBhai(question){
+    function tanyaBhai(question, forcedTopicId){
       const input=document.getElementById('bhaiInput');
       const q=String(question||input?.value||'').trim();if(!q)return;
       tambahPesanBhai('user',q);if(input)input.value='';
-      const result=jawabPertanyaanBhai(q);
+      const forcedTopic=forcedTopicId?bhinnekaKnowledge.find(item=>item.id===forcedTopicId):null;
+      const result=forcedTopic
+        ? {tab:forcedTopic.tab,answer:variasikanJawabanBhai(forcedTopic)}
+        : jawabPertanyaanBhai(q);
       setTimeout(()=>tambahPesanBhai('bot',result.answer,result.tab),180);
     }
     function kirimPertanyaanBhai(event){event.preventDefault();tanyaBhai();}
