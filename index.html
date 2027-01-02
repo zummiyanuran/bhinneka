@@ -4607,9 +4607,9 @@
         const headers=matrix[0].map(v=>String(v??'').trim());
         const nameIndex=headers.findIndex(h=>['Employee Name','Nama Pegawai','Nama','Full Name'].includes(h));
         if(nameIndex<0) throw new Error('Kolom Employee Name/Nama Pegawai tidak ditemukan.');
-        const dateColumns=headers.map((h,index)=>({header:h,index,date:/^\\d{4}-\\d{2}-\\d{2}$/.test(h)?h:null})).filter(x=>x.date);
+        const dateColumns=headers.map((h,index)=>({header:h,index,date:/^\d{4}-\d{2}-\d{2}$/.test(h)?h:null})).filter(x=>x.date);
         const legacyMonthIndex=headers.findIndex(h=>['Bulan (YYYY-MM)','Bulan','Month','Periode'].includes(h));
-        const legacyDayColumns=headers.map((h,index)=>({header:h,index,day:/^(?:0?[1-9]|[12]\\d|3[01])$/.test(h)?Number(h):(/^Tanggal\\s+\\d+$/i.test(h)?Number(h.replace(/\\D/g,'')):null)})).filter(x=>x.day);
+        const legacyDayColumns=headers.map((h,index)=>({header:h,index,day:/^(?:0?[1-9]|[12]\d|3[01])$/.test(h)?Number(h):(/^Tanggal\s+\d+$/i.test(h)?Number(h.replace(/\D/g,'')):null)})).filter(x=>x.day);
         if(!dateColumns.length && (legacyMonthIndex<0||!legacyDayColumns.length)) throw new Error('Kolom tanggal tidak ditemukan. Gunakan format tanggal YYYY-MM-DD pada header seperti template.');
         const codes={
           'FT':'FT (09.00 - 17.00)','EM':'EM (08.00 - 16.00)','FM':'FM (10.00 - 18.00)',
@@ -4633,13 +4633,13 @@
           const columns=dateColumns.length?dateColumns:legacyDayColumns.map(c=>{
             const month=String(values[legacyMonthIndex]??'').trim();
             const [y,m]=month.split('-').map(Number);
-            return {index:c.index,date:/^\\d{4}-\\d{2}$/.test(month)&&m>=1&&m<=12&&c.day<=new Date(y,m,0).getDate()?month+'-'+String(c.day).padStart(2,'0'):null};
+            return {index:c.index,date:/^\d{4}-\d{2}$/.test(month)&&m>=1&&m<=12&&c.day<=new Date(y,m,0).getDate()?month+'-'+String(c.day).padStart(2,'0'):null};
           });
           columns.forEach(col=>{
             if(!col.date) return;
             const value=String(values[col.index]??'').trim();
             if(!value) return;
-            if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(col.date)){errors.push('Baris '+rowNumber+': tanggal kolom tidak valid.');return;}
+            if(!/^\d{4}-\d{2}-\d{2}$/.test(col.date)){errors.push('Baris '+rowNumber+': tanggal kolom tidak valid.');return;}
             const code=Object.keys(codes).find(k=>k.toLowerCase()===value.toLowerCase());
             if(!code){errors.push('Baris '+rowNumber+', '+col.date+': kode shift tidak dikenal ('+value+').');return;}
             const key=matches[0].id+'|'+col.date;
