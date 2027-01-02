@@ -799,7 +799,7 @@
           <option value="PG (07.00 - 15.00)">PG (07.00 - 15.00)</option>
           <option value="SG (15.00 - 23.00)">SG (15.00 - 23.00)</option>
           <option value="MM (23.00 - 07.00)">MM (23.00 - 07.00)</option>
-          <option value="NS1 (10.00 - 18.00)">NS1 (10.00 - 18.00)</option>
+          <option value="NS1 (09.00 - 17.00)">NS1 (09.00 - 17.00)</option>
           <option value="NS2 (14.00 - 22.00)">NS2 (14.00 - 22.00)</option>
           <option value="S2 (09.00 - 17.00)">S2 (09.00 - 17.00)</option>
           <option value="Day Off (00.00 - 00.00)">Day Off (00.00 - 00.00)</option>
@@ -1183,7 +1183,7 @@
       PG: { start: '07:00', end: '15:00' },
       SG: { start: '15:00', end: '23:00' },
       MM: { start: '23:00', end: '07:00' },
-      NS1: { start: '10:00', end: '18:00' },
+      NS1: { start: '09:00', end: '17:00' },
       NS2: { start: '14:00', end: '22:00' },
       S2: { start: '09:00', end: '17:00' },
       FM: { start: '10:00', end: '18:00' }
@@ -3851,7 +3851,7 @@
 
     async function editAdminShift(requestId,userId,date,currentValue) {
       if (userProfile?.role !== 'superadmin') return alert('Akses khusus Super Admin.');
-      const options = ['FT (09.00 - 17.00)','EM (08.00 - 16.00)','FM (10.00 - 18.00)','WFH FT (09.00 - 17.00)','WFH EM (08.00 - 16.00)','Kegiatan Luar Kantor (09.00 - 17.00)','S1 (07.00 - 15.00)','PG (07.00 - 15.00)','SG (15.00 - 23.00)','MM (23.00 - 07.00)','NS1 (10.00 - 18.00)','NS2 (14.00 - 22.00)','S2 (09.00 - 17.00)','Day Off (00.00 - 00.00)'];
+      const options = ['FT (09.00 - 17.00)','EM (08.00 - 16.00)','FM (10.00 - 18.00)','WFH FT (09.00 - 17.00)','WFH EM (08.00 - 16.00)','Kegiatan Luar Kantor (09.00 - 17.00)','S1 (07.00 - 15.00)','PG (07.00 - 15.00)','SG (15.00 - 23.00)','MM (23.00 - 07.00)','NS1 (09.00 - 17.00)','NS2 (14.00 - 22.00)','S2 (09.00 - 17.00)','Day Off (00.00 - 00.00)'];
       const current=String(currentValue||'FT (09.00 - 17.00)').trim().replace(/^Shift\\s+/i,'');
       const overlay=document.createElement('div'); overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(24,16,35,.48);display:flex;align-items:center;justify-content:center;padding:18px;';
       const panel=document.createElement('div'); panel.style.cssText='width:min(100%,440px);background:#fff;border-radius:16px;padding:22px;box-shadow:0 18px 55px rgba(0,0,0,.22);';
@@ -4293,7 +4293,7 @@
         return str.trim();
       };
 
-      const schedules = {'FT':[540,1020],'WFH FT':[540,1020],'EM':[480,960],'FM':[600,1080],'WFH EM':[480,960],'S1':[420,900],'S2':[540,1020],'PG':[420,900],'SG':[900,1380],'MM':[1380,420],'NS1':[600,1080],'NS2':[840,1320],'Kegiatan di Luar Kantor':[540,1020]};
+      const schedules = {'FT':[540,1020],'WFH FT':[540,1020],'EM':[480,960],'FM':[600,1080],'WFH EM':[480,960],'S1':[420,900],'S2':[540,1020],'PG':[420,900],'SG':[900,1380],'MM':[1380,420],'NS1':[540,1020],'NS2':[840,1320],'Kegiatan di Luar Kantor':[540,1020]};
       const holidayCodes = ['dayoff','day off','national holiday','special holiday'];
       const layers = [
         ['Sekretaris Jenderal','Koordinator','Asisten Koordinator','Staf Bidang/Divisi','Staf Divisi/Bidang','Sekretaris Pimpinan','Sekretaris Komisioner dan Sekjen','Sekretaris Komisioner'],
@@ -4569,7 +4569,7 @@
     }
 
     let bulkShiftImportRows = [];
-    const ADMIN_SHIFT_OPTIONS = ['FT (09.00 - 17.00)','EM (08.00 - 16.00)','WFH FT (09.00 - 17.00)','WFH EM (08.00 - 16.00)','Kegiatan Luar Kantor (09.00 - 17.00)','S1 (07.00 - 15.00)','PG (07.00 - 15.00)','SG (15.00 - 23.00)','MM (23.00 - 07.00)','NS1 (10.00 - 18.00)','NS2 (14.00 - 22.00)','S2 (09.00 - 17.00)','Day Off (00.00 - 00.00)'];
+    const ADMIN_SHIFT_OPTIONS = ['FT (09.00 - 17.00)','EM (08.00 - 16.00)','WFH FT (09.00 - 17.00)','WFH EM (08.00 - 16.00)','Kegiatan Luar Kantor (09.00 - 17.00)','S1 (07.00 - 15.00)','PG (07.00 - 15.00)','SG (15.00 - 23.00)','MM (23.00 - 07.00)','NS1 (09.00 - 17.00)','NS2 (14.00 - 22.00)','S2 (09.00 - 17.00)','Day Off (00.00 - 00.00)'];
     async function previewBulkShiftImport() {
       const input=document.getElementById('adminBulkShiftFile'), preview=document.getElementById('adminBulkShiftPreview'), processBtn=document.getElementById('adminBulkShiftImportBtn'), result=document.getElementById('adminBulkShiftResult');
       bulkShiftImportRows=[]; processBtn.style.display='none'; preview.textContent=''; result.textContent='';
@@ -4593,7 +4593,7 @@
           'PG':'PG (07.00 - 15.00)',
           'SG':'SG (15.00 - 23.00)',
           'MM':'MM (23.00 - 07.00)',
-          'NS1':'NS1 (10.00 - 18.00)',
+          'NS1':'NS1 (09.00 - 17.00)',
           'NS2':'NS2 (14.00 - 22.00)',
           'S2':'S2 (09.00 - 17.00)',
           'DO':'Day Off (00.00 - 00.00)'
