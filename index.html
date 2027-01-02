@@ -710,6 +710,11 @@
         <input type="date" id="reqEndDate" onchange="hitungRentangCuti()">
         <small id="cutiRangeInfo" style="display:block;text-align:left;color:#64748b;margin:4px 0;">Pilih tanggal mulai dan selesai. Perhitungan termasuk kedua tanggal.</small>
         <textarea id="reqDesc" placeholder="Tuliskan keterangan / alasan pengambilan cuti..." rows="3"></textarea>
+        <div style="margin:10px 0;padding:12px;border:1px solid #e5d9ef;border-radius:12px;background:#faf7fc;text-align:left;">
+          <b style="display:block;color:#50316e;font-size:12px;margin-bottom:4px;">Sedang merencanakan cuti?</b>
+          <small style="display:block;color:#6b5c76;line-height:1.5;">Atur delegasi approval line terlebih dahulu agar persetujuan selama kamu tidak tersedia dapat ditangani oleh pegawai yang ditunjuk.</small>
+          <button type="button" class="btn-purple" style="margin-top:9px;" onclick="bukaDelegasiApprovalDariCuti()">Atur Delegasi Approval Line</button>
+        </div>
         <button class="btn-warning" id="cutiSubmitBtn" onclick="kirimPengajuan('cuti')">Kirim Pengajuan Cuti</button>
 
       </div>
@@ -3270,6 +3275,16 @@
       const map=Object.fromEntries((names||[]).map(p=>[p.id,p.nama_lengkap||p.full_name||'Pegawai']));
       list.innerHTML=(delegations||[]).length?(delegations||[]).map(d=>'<div style="padding:9px 0;border-top:1px solid #eee;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;"><span><b>'+String(map[d.delegate_id]||'Pegawai')+'</b><br><small>'+d.starts_on+' sampai '+d.ends_on+' · '+(d.active?'Aktif':'Tidak aktif')+'</small></span>'+(d.active?'<button type="button" class="btn-secondary" onclick="batalkanDelegasiApproval(\''+d.id+'\')">Batalkan</button>':'')+'</div>').join(''):'<small>Belum ada riwayat delegasi.</small>';
     }
+    function bukaDelegasiApprovalDariCuti(){
+      switchTab('profil');
+      const panel=document.getElementById('approvalDelegationPanel');
+      if(panel){
+        panel.scrollIntoView({behavior:'smooth',block:'center'});
+        panel.style.outline='2px solid #a78bca';
+        setTimeout(()=>{panel.style.outline='';},1800);
+      }
+    }
+
     async function buatDelegasiApproval(){
       const delegateId=document.getElementById('approvalDelegateSelect')?.value;
       const starts=document.getElementById('approvalDelegateStart')?.value;
