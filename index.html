@@ -5172,7 +5172,24 @@
     function setupRekanOrgChart() {
       const select=document.getElementById('rekanOrgUnitSelect');
       if(!select)return;
-      const units=[...new Set(dataRekan.map(p=>String(p.unit_kerja||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+      const allowedOrgUnits = [
+        "Bidang Sumber Daya Manusia, Hukum dan Kerja Sama",
+        "Bidang Umum",
+        "Divisi Pemantauan",
+        "Divisi Pengembangan Sistem Pemulihan",
+        "Divisi Pendidikan",
+        "Divisi Reformasi Hukum dan Kebijakan",
+        "Divisi Advokasi Internasional",
+        "Gugus Kerja Perempuan Pekerja",
+        "Tim Kesekretariatan",
+        "Gugus Kerja Perempuan dalam Kebhinekaan",
+        "Divisi Pusat Pengetahuan",
+        "Bidang Keuangan",
+        "Divisi Partisipasi Masyarakat",
+        "Bidang Perencanaan, Monitoring, Evaluasi, Pelaporan, dan Pengawasan Internal",
+        "Sekretariat Jenderal"
+      ];
+      const units=allowedOrgUnits.filter(unit=>dataRekan.some(p=>String(p.unit_kerja||'').trim()===unit));
       const current=select.value;
       const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
       select.innerHTML='<option value="">Pilih unit kerja</option>'+units.map(u=>'<option value="'+esc(u)+'">'+esc(u)+'</option>').join('');
