@@ -2460,8 +2460,11 @@
 
       const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
       const isHariLibur = liburNasional.includes(tglHariIni);
+      const reqShiftHariIni = pilihPengajuanShift(tglHariIni, true);
+      const detailShiftHariIni = reqShiftHariIni?.shift_choice || reqShiftHariIni?.description || '';
+      const shiftDisetujuiMenggantiLibur = !!reqShiftHariIni && !/^Day\\s*Off/i.test(detailShiftHariIni);
 
-      if (isWeekend || isHariLibur) {
+      if ((isWeekend || isHariLibur) && !shiftDisetujuiMenggantiLibur) {
         display.innerHTML = "⏰ Shift Hari Ini: <span style='color:#dc2626;'>Day Off (00.00 - 00.00)</span>";
         return;
       }
@@ -2472,18 +2475,14 @@
         return;
       }
 
-      const reqShiftHariIni = pilihPengajuanShift(tglHariIni, true);
       let jamShiftText = "09:00 - 17:00 (FT)";
-
       if (reqShiftHariIni) {
-        const detailTeks = reqShiftHariIni.shift_choice || reqShiftHariIni.description || '';
-        jamShiftText = waktuShift(detailTeks);
-        if (/^Day\s*Off/i.test(detailTeks)) {
+        jamShiftText = waktuShift(detailShiftHariIni);
+        if (/^Day\\s*Off/i.test(detailShiftHariIni)) {
           display.innerHTML = '⏰ Shift Hari Ini: <span style="color:#dc2626;">Day Off (00.00 - 00.00)</span>';
           return;
         }
       }
-
       display.innerHTML = `⏰ Shift Hari Ini: <b>${jamShiftText}</b>`;
     }
 
@@ -2578,7 +2577,8 @@
           }
         }
 
-        if ((isWeekend || isHariLibur) && !/^Day\s*Off/i.test(reqShiftHariIni?.shift_choice || '')) {
+        const shiftMenggantiHariLibur = reqShiftHariIni?.status === 'Disetujui' && !/^Day\\s*Off/i.test(reqShiftHariIni?.shift_choice || '');
+        if ((isWeekend || isHariLibur) && !shiftMenggantiHariLibur) {
           html += `
             <div class="shift-card shift-off">
               <b>${opsiTgl}</b>: <span style="color:#dc2626; font-weight:bold;">Day Off (00.00 - 00.00)</span>
