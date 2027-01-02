@@ -3264,8 +3264,14 @@
       const canDelegate=(count||0)>0;
       form.classList.toggle('hidden',!canDelegate);
       if(canDelegate){
-        const {data:peers,error:peerError}=await supabaseClient.from('profiles').select('id,nama_lengkap,full_name,job_position,job_level').eq('unit_kerja',me.unit_kerja).neq('id',currentUser.id).order('nama_lengkap');
-        if(peerError){status.textContent='Gagal memuat daftar pegawai satu unit.';return;}
+        let peerQuery=supabaseClient.from('profiles').select('id,nama_lengkap,full_name,job_position,job_level').neq('id',currentUser.id);
+        if(me.job_position==='Sekretaris Jenderal'){
+          peerQuery=peerQuery.eq('unit_kerja','Bidang Sumber Daya Manusia, Hukum dan Kerja Sama').eq('job_position','Koordinator');
+        }else{
+          peerQuery=peerQuery.eq('unit_kerja',me.unit_kerja);
+        }
+        const {data:peers,error:peerError}=await peerQuery.order('nama_lengkap');
+        if(peerError){status.textContent='Gagal memuat daftar penerima delegasi.';return;}
         document.getElementById('approvalDelegateSelect').innerHTML='<option value="">-- Pilih pegawai satu unit --</option>'+(peers||[]).map(p=>'<option value="'+p.id+'">'+String(p.nama_lengkap||p.full_name||'Pegawai').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+' · '+String(p.job_position||p.job_level||'Pegawai')+'</option>').join('');
       }
       const {data:delegations,error}=await supabaseClient.from('approval_delegations').select('id,delegator_id,delegate_id,starts_on,ends_on,active').eq('delegator_id',currentUser.id).order('starts_on',{ascending:false});
