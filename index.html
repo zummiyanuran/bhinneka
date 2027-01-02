@@ -2792,6 +2792,20 @@
 
     let cacheHariLiburCuti = new Set();
     let bulanHariLiburCuti = new Set();
+
+    // Kalender resmi 2027 berdasarkan SKB 3 Menteri No. 1205/2026,
+    // No. 3/2026, dan No. 2/2026. Termasuk cuti bersama.
+    const hariLiburTetap2027 = new Set([
+      '2027-01-01','2027-01-05',
+      '2027-02-05','2027-02-06',
+      '2027-03-08','2027-03-09','2027-03-10','2027-03-11','2027-03-12',
+      '2027-03-15','2027-03-25','2027-03-26','2027-03-28',
+      '2027-05-01','2027-05-06','2027-05-17','2027-05-18','2027-05-19','2027-05-20',
+      '2027-06-01','2027-06-06',
+      '2027-08-15','2027-08-17',
+      '2027-12-24','2027-12-25','2027-12-26'
+    ]);
+
     async function hitungRentangCuti() {
       const mulai = document.getElementById('reqDate')?.value;
       const selesai = document.getElementById('reqEndDate')?.value;
@@ -2800,30 +2814,45 @@
       if (!mulai || !selesai) { info.textContent = 'Pilih tanggal mulai dan selesai. Sabtu, Minggu, dan tanggal merah tidak dihitung.'; return 0; }
       if (selesai < mulai) { info.textContent = 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.'; return 0; }
       info.textContent = 'Menghitung hari kerja...';
+
       const start = new Date(mulai + 'T00:00:00Z');
       const end = new Date(selesai + 'T00:00:00Z');
-      const months = [];
       let cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+
       while (cursor <= end) {
-        const key = cursor.getUTCFullYear() + '-' + (cursor.getUTCMonth() + 1);
+        const year = cursor.getUTCFullYear();
+        const month = cursor.getUTCMonth() + 1;
+        const key = year + '-' + month;
+
         if (!bulanHariLiburCuti.has(key)) {
-          try {
-            const res = await fetch('https://dayoffapi.vercel.app/api?month=' + (cursor.getUTCMonth() + 1) + '&year=' + cursor.getUTCFullYear());
-            if (!res.ok) throw new Error('API libur tidak tersedia');
-            const data = await res.json();
-            if (Array.isArray(data)) data.filter(x => x.is_holiday).forEach(x => cacheHariLiburCuti.add(String(x.holiday_date).slice(0,10)));
+          // Tahun 2027 menggunakan kalender resmi lokal, tanpa ketergantungan API.
+          if (year === 2027) {
+            hariLiburTetap2027.forEach(tanggal => cacheHariLiburCuti.add(tanggal));
             bulanHariLiburCuti.add(key);
-          } catch (e) { info.textContent = 'Data tanggal merah gagal dimuat. Coba lagi sebelum mengirim pengajuan.'; return 0; }
+          } else {
+            try {
+              const res = await fetch('https://dayoffapi.vercel.app/api?month=' + month + '&year=' + year);
+              if (!res.ok) throw new Error('API libur tidak tersedia');
+              const data = await res.json();
+              if (!Array.isArray(data)) throw new Error('Format kalender libur tidak valid');
+              data.filter(x => x.is_holiday).forEach(x => cacheHariLiburCuti.add(String(x.holiday_date).slice(0,10)));
+              bulanHariLiburCuti.add(key);
+            } catch (e) {
+              info.textContent = 'Kalender hari libur tahun ' + year + ' gagal dimuat. Silakan coba lagi sebelum mengirim pengajuan.';
+              return 0;
+            }
+          }
         }
         cursor.setUTCMonth(cursor.getUTCMonth() + 1);
       }
+
       let hari = 0;
       for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
         const day = d.getUTCDay();
         const iso = d.toISOString().slice(0,10);
         if (day !== 0 && day !== 6 && !cacheHariLiburCuti.has(iso)) hari++;
       }
-      info.textContent = 'Durasi pengajuan: ' + hari + ' hari kerja. Sabtu, Minggu, dan tanggal merah tidak dihitung.';
+      info.textContent = 'Durasi pengajuan: ' + hari + ' hari kerja. Sabtu, Minggu, dan tanggal merah/cuti bersama tidak dihitung.';
       return hari;
     }
 
