@@ -2916,11 +2916,12 @@
       let selectedDate = '';
       let desc = '';
       let shiftChoice = null;
+      let leaveDays = 0;
 
       if (jenisType === 'cuti') {
         selectedDate = document.getElementById('reqDate').value;
         const endDate = document.getElementById('reqEndDate').value;
-        const leaveDays = await hitungRentangCuti();
+        leaveDays = await hitungRentangCuti();
         desc = document.getElementById('reqDesc').value.trim();
         shiftChoice = document.getElementById('cutiTypeSelect').value;
 
